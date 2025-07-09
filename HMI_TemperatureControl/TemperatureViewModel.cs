@@ -1,25 +1,37 @@
-﻿using System;
-using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Threading;
+﻿using CommunityToolkit.Maui.Alerts;
 using LiveChartsCore;
+using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
+using Microsoft.Maui.ApplicationModel;
 using SkiaSharp;
+using System;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Linq;
+using System.Threading;
+using System.Windows.Input;
 
 namespace HMI_TemperatureControl
 {
+    public class ReferenceWrittenEventArgs : EventArgs
+    {
+        public float Value { get; set; }
+
+        public ReferenceWrittenEventArgs(float value)
+        {
+            Value = value;
+        }
+    }
+
     public class TemperatureViewModel : INotifyPropertyChanged
     {
         private readonly ModbusClient _modbusClient;
         private readonly Timer _timer;
-        private readonly int _maxItems = 60;
+        private int _displayedItemCount = 60;
 
-        public ObservableCollection<double> TemperatureData { get; } = new();
-        public ObservableCollection<double> ReferenceSeriesData { get; } = new();
-
-        private double _currentTemperature;
-        public double CurrentTemperature
+        private float _currentTemperature;
+        public float CurrentTemperature
         {
             get => _currentTemperature;
             set
@@ -32,8 +44,8 @@ namespace HMI_TemperatureControl
             }
         }
 
-        private double _referenceTemperature;
-        public double ReferenceTemperature
+        private float _referenceTemperature;
+        public float ReferenceTemperature
         {
             get => _referenceTemperature;
             set
@@ -46,7 +58,7 @@ namespace HMI_TemperatureControl
             }
         }
 
-        private string _newReferenceValue = "25";
+        private string _newReferenceValue = string.Empty;
         public string NewReferenceValue
         {
             get => _newReferenceValue;
@@ -60,16 +72,38 @@ namespace HMI_TemperatureControl
             }
         }
 
+        public ICommand WriteReferenceCommand { get; }
+
+        public ObservableCollection<ObservableValue> TemperatureData { get; } = new();
+        public ObservableCollection<ObservableValue> ReferenceSeriesData { get; } = new();
+
+        public List<float> FullTemperatureData { get; } = new();
+        public List<float> FullReferenceData { get; } = new();
+
+        public int DisplayedItemCount
+        {
+            get => _displayedItemCount;
+            set
+            {
+                if (_displayedItemCount != value)
+                {
+                    _displayedItemCount = value;
+                    OnPropertyChanged(nameof(DisplayedItemCount));
+                    UpdateChartSeries();
+                }
+            }
+        }
+
         public ISeries[] TemperatureSeries => new ISeries[]
         {
-            new LineSeries<double>
+            new LineSeries<ObservableValue>
             {
                 Values = TemperatureData,
                 Fill = null,
                 GeometrySize = 4,
                 Name = "Teplota"
             },
-            new LineSeries<double>
+            new LineSeries<ObservableValue>
             {
                 Values = ReferenceSeriesData,
                 Fill = null,
@@ -100,15 +134,14 @@ namespace HMI_TemperatureControl
             }
         };
 
-        public Command WriteReferenceCommand { get; }
+        public event EventHandler<ReferenceWrittenEventArgs>? ReferenceWritten;
 
         public TemperatureViewModel(ModbusClient modbusClient)
         {
             _modbusClient = modbusClient;
             _modbusClient.Connect("192.168.0.10");
-
-            _timer = new Timer(UpdateTemperature, null, 0, 1000); // 1000 ms = 1s
             WriteReferenceCommand = new Command(WriteReference);
+            _timer = new Timer(UpdateTemperature, null, 0, 1000);
         }
 
         private void UpdateTemperature(object? state)
@@ -117,27 +150,39 @@ namespace HMI_TemperatureControl
 
             try
             {
-                float temperature = _modbusClient.ReadTemperatureFloat(0);     // z registrov 0 a 1
-                float reference = _modbusClient.ReadTemperatureFloat(100);    // z registrov 100 a 101
+                float temperature = _modbusClient.ReadTemperatureFloat(0);
+                float reference = _modbusClient.ReadReferenceTemperature();
 
                 App.Current.Dispatcher.Dispatch(() =>
                 {
                     CurrentTemperature = temperature;
                     ReferenceTemperature = reference;
 
-                    if (TemperatureData.Count >= _maxItems)
-                        TemperatureData.RemoveAt(0);
-                    TemperatureData.Add(temperature);
+                    FullTemperatureData.Add(temperature);
+                    FullReferenceData.Add(reference);
 
-                    if (ReferenceSeriesData.Count >= _maxItems)
-                        ReferenceSeriesData.RemoveAt(0);
-                    ReferenceSeriesData.Add(reference);
+                    if (FullTemperatureData.Count > 1000) FullTemperatureData.RemoveAt(0);
+                    if (FullReferenceData.Count > 1000) FullReferenceData.RemoveAt(0);
+
+                    UpdateChartSeries();
                 });
             }
             catch (Exception)
             {
-                // voliteľný logging
+                // voliteľné logovanie
             }
+        }
+
+        private void UpdateChartSeries()
+        {
+            TemperatureData.Clear();
+            ReferenceSeriesData.Clear();
+
+            var tempSlice = FullTemperatureData.TakeLast(DisplayedItemCount);
+            var refSlice = FullReferenceData.TakeLast(DisplayedItemCount);
+
+            foreach (var t in tempSlice) TemperatureData.Add(new ObservableValue(t));
+            foreach (var r in refSlice) ReferenceSeriesData.Add(new ObservableValue(r));
         }
 
         private void WriteReference()
@@ -148,10 +193,8 @@ namespace HMI_TemperatureControl
             {
                 _modbusClient.WriteReferenceTemperature(value);
                 ReferenceTemperature = value;
-            }
-            else
-            {
-                // nesprávny vstup – voliteľne loguj
+
+                ReferenceWritten?.Invoke(this, new ReferenceWrittenEventArgs(value));
             }
         }
 
