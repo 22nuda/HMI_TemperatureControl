@@ -5,7 +5,6 @@ using System.Threading;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
-using LiveChartsCore.Measure;
 using SkiaSharp;
 
 namespace HMI_TemperatureControl
@@ -14,9 +13,10 @@ namespace HMI_TemperatureControl
     {
         private readonly ModbusClient _modbusClient;
         private readonly Timer _timer;
-        private readonly int _maxItems = 10;
+        private readonly int _maxItems = 60;
 
         public ObservableCollection<double> TemperatureData { get; } = new();
+        public ObservableCollection<double> ReferenceSeriesData { get; } = new();
 
         private double _currentTemperature;
         public double CurrentTemperature
@@ -32,13 +32,50 @@ namespace HMI_TemperatureControl
             }
         }
 
+        private double _referenceTemperature;
+        public double ReferenceTemperature
+        {
+            get => _referenceTemperature;
+            set
+            {
+                if (_referenceTemperature != value)
+                {
+                    _referenceTemperature = value;
+                    OnPropertyChanged(nameof(ReferenceTemperature));
+                }
+            }
+        }
+
+        private string _newReferenceValue = "25";
+        public string NewReferenceValue
+        {
+            get => _newReferenceValue;
+            set
+            {
+                if (_newReferenceValue != value)
+                {
+                    _newReferenceValue = value;
+                    OnPropertyChanged(nameof(NewReferenceValue));
+                }
+            }
+        }
+
         public ISeries[] TemperatureSeries => new ISeries[]
         {
             new LineSeries<double>
             {
                 Values = TemperatureData,
                 Fill = null,
-                GeometrySize = 4
+                GeometrySize = 4,
+                Name = "Teplota"
+            },
+            new LineSeries<double>
+            {
+                Values = ReferenceSeriesData,
+                Fill = null,
+                GeometrySize = 0,
+                Stroke = new SolidColorPaint(SKColors.Red, 2),
+                Name = "Referenčná"
             }
         };
 
@@ -63,11 +100,15 @@ namespace HMI_TemperatureControl
             }
         };
 
+        public Command WriteReferenceCommand { get; }
+
         public TemperatureViewModel(ModbusClient modbusClient)
         {
             _modbusClient = modbusClient;
-            _modbusClient.Connect("192.168.0.10"); // ← Uprav IP ak treba
-            _timer = new Timer(UpdateTemperature, null, 0, 500); // každých 0.1 s
+            _modbusClient.Connect("192.168.0.10");
+
+            _timer = new Timer(UpdateTemperature, null, 0, 1000); // 1000 ms = 1s
+            WriteReferenceCommand = new Command(WriteReference);
         }
 
         private void UpdateTemperature(object? state)
@@ -76,27 +117,46 @@ namespace HMI_TemperatureControl
 
             try
             {
-                // Čítame poslednú teplotu zo spodku FIFO (register 98 a 99)
-                float temperature = _modbusClient.ReadTemperatureFloat(0);
+                float temperature = _modbusClient.ReadTemperatureFloat(0);     // z registrov 0 a 1
+                float reference = _modbusClient.ReadTemperatureFloat(100);    // z registrov 100 a 101
 
                 App.Current.Dispatcher.Dispatch(() =>
                 {
                     CurrentTemperature = temperature;
+                    ReferenceTemperature = reference;
 
                     if (TemperatureData.Count >= _maxItems)
                         TemperatureData.RemoveAt(0);
-
                     TemperatureData.Add(temperature);
+
+                    if (ReferenceSeriesData.Count >= _maxItems)
+                        ReferenceSeriesData.RemoveAt(0);
+                    ReferenceSeriesData.Add(reference);
                 });
             }
             catch (Exception)
             {
-                // Môžeš logovať chybu, ak chceš
+                // voliteľný logging
+            }
+        }
+
+        private void WriteReference()
+        {
+            if (!_modbusClient.IsConnected) return;
+
+            if (float.TryParse(NewReferenceValue, out float value))
+            {
+                _modbusClient.WriteReferenceTemperature(value);
+                ReferenceTemperature = value;
+            }
+            else
+            {
+                // nesprávny vstup – voliteľne loguj
             }
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
-        protected void OnPropertyChanged(string propertyName) =>
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        protected void OnPropertyChanged(string name) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 }

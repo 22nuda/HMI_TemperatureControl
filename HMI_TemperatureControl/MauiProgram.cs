@@ -1,6 +1,6 @@
-﻿using Microsoft.Extensions.Logging;
-using LiveChartsCore.SkiaSharpView.Maui; // Pridaj tento using
-using SkiaSharp.Views.Maui.Controls.Hosting; // A aj tento
+﻿using LiveChartsCore.SkiaSharpView.Maui;
+using Microsoft.Extensions.Logging;
+using SkiaSharp.Views.Maui.Controls.Hosting;
 
 namespace HMI_TemperatureControl
 {
@@ -12,8 +12,8 @@ namespace HMI_TemperatureControl
 
             builder
                 .UseMauiApp<App>()
-                .UseSkiaSharp()           // Nutné pre LiveCharts so SkiaSharp
-                .UseLiveCharts()          // Aktivuje LiveCharts
+                .UseSkiaSharp()              // ✅ musí byť pred LiveCharts
+                .UseLiveCharts()             // ✅ inicializuje LiveChartsCore
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
@@ -23,6 +23,7 @@ namespace HMI_TemperatureControl
 #if DEBUG
             builder.Logging.AddDebug();
 #endif
+
             builder.Services.AddSingleton<ModbusClient>();
             builder.Services.AddSingleton<TemperatureViewModel>();
 

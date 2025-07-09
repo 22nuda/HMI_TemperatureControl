@@ -1,18 +1,14 @@
-﻿namespace HMI_TemperatureControl;
-using HMI_TemperatureControl;
-
-public partial class MainPage : ContentPage
+﻿namespace HMI_TemperatureControl
 {
-    private readonly TemperatureViewModel _viewModel;
-
-    public MainPage(TemperatureViewModel viewModel)
+    public partial class MainPage : ContentPage
     {
-        InitializeComponent();
-        _viewModel = viewModel;
-        BindingContext = _viewModel;
+        private readonly TemperatureViewModel _viewModel;
+
+        public MainPage(TemperatureViewModel viewModel)
+        {
+            InitializeComponent();
+            _viewModel = viewModel;
+            BindingContext = _viewModel;
+        }
     }
-
-
-
 }
-
