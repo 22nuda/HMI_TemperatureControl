@@ -56,6 +56,7 @@ namespace HMI_TemperatureControl
             await modbusMaster.WriteMultipleRegistersAsync(1, 100, registers).ConfigureAwait(false);
         }
 
+
         public void Disconnect()
         {
             tcpClient?.Close();
