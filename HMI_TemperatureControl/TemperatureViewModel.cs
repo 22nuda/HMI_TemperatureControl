@@ -198,7 +198,7 @@ namespace HMI_TemperatureControl
                 IsConnectionDown = true;
                 return;
             }
-
+             
             if (float.TryParse(NewReferenceValue, out float value))
             {
                 try
