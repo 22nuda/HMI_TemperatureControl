@@ -5,19 +5,22 @@
              x:Class="HMI_TemperatureControl.MainPage"
              Title="HMI Teplota">
 
-    <Grid Padding="10">
-        <!-- 🔴 Oznámenie o výpadku spojenia -->
+    <AbsoluteLayout>
+
+        <!-- 🔝 Horný panel: Stav spojenia -->
         <Label Text="Connection Down PLC1"
                TextColor="Red"
                FontSize="14"
                FontAttributes="Bold"
-               HorizontalOptions="End"
-               VerticalOptions="Start"
-               Margin="0,10,10,0"
-               IsVisible="{Binding IsConnectionDown}" />
+               AbsoluteLayout.LayoutBounds="1,0,AutoSize,AutoSize"
+               AbsoluteLayout.LayoutFlags="PositionProportional"
+               IsVisible="{Binding IsConnectionDown}"
+               Margin="10" />
 
-        <ScrollView>
-            <VerticalStackLayout Spacing="20">
+        <!-- 📈 Zvyšok UI -->
+        <ScrollView AbsoluteLayout.LayoutBounds="0,1,1,1"
+                    AbsoluteLayout.LayoutFlags="All">
+            <VerticalStackLayout Spacing="20" Padding="10">
 
                 <Label Text="Aktuálna teplota:" FontAttributes="Bold" />
                 <Label Text="{Binding CurrentTemperature, StringFormat='{0:F1} °C'}"
@@ -49,5 +52,6 @@
                     Margin="0,20,0,0" />
             </VerticalStackLayout>
         </ScrollView>
-    </Grid>
+
+    </AbsoluteLayout>
 </ContentPage>

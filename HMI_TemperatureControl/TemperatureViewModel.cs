@@ -14,7 +14,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
-using System.Collections.Generic;
 
 namespace HMI_TemperatureControl
 {
@@ -32,8 +31,8 @@ namespace HMI_TemperatureControl
 
         private float _currentTemperature = 0;
         private float _referenceTemperature = 0;
+        private bool _isConnectionDown = false;
 
-        private bool _isConnectionDown;
         public bool IsConnectionDown
         {
             get => _isConnectionDown;
@@ -46,8 +45,6 @@ namespace HMI_TemperatureControl
                 }
             }
         }
-
-        public List<int> AvailableItemCounts { get; } = new() { 30, 50, 100, 200 };
 
         public float CurrentTemperature
         {
@@ -74,6 +71,7 @@ namespace HMI_TemperatureControl
         public ObservableCollection<ObservableValue> ReferenceSeriesData { get; } = new();
         public List<float> FullTemperatureData { get; } = new();
         public List<float> FullReferenceData { get; } = new();
+        public List<int> AvailableItemCounts { get; } = new() { 30, 50, 100, 200 };
 
         public int DisplayedItemCount
         {
@@ -102,45 +100,36 @@ namespace HMI_TemperatureControl
 
         private async Task TemperatureLoopAsync(CancellationToken token)
         {
-            float lastTemp = 0f;
-            float lastRef = 0f;
-
             try { await _modbusClient.ConnectAsync("192.168.0.10"); } catch { }
 
             while (!token.IsCancellationRequested)
             {
-                bool hasNew = false;
-
                 if (!_modbusClient.IsConnected)
                 {
                     try { await _modbusClient.ConnectAsync("192.168.0.10"); } catch { }
                 }
 
+                bool success = false;
+                float temp = 0f;
+                float reference = 0f;
+
                 try
                 {
                     var tempTask = _modbusClient.ReadTemperatureFloatAsync(0);
-                    if (await Task.WhenAny(tempTask, Task.Delay(1000)) == tempTask)
-                    {
-                        lastTemp = tempTask.Result;
-                        hasNew = true;
-                        IsConnectionDown = false;
-                    }
-                    else
-                    {
-                        Debug.WriteLine("[TIMEOUT] Teplota – fallback");
-                        _modbusClient.Disconnect();
-                        IsConnectionDown = true;
-                    }
-
                     var refTask = _modbusClient.ReadReferenceTemperatureAsync();
-                    if (await Task.WhenAny(refTask, Task.Delay(1000)) == refTask)
+
+                    if (await Task.WhenAny(tempTask, Task.Delay(1000)) == tempTask &&
+                        await Task.WhenAny(refTask, Task.Delay(1000)) == refTask)
                     {
-                        lastRef = refTask.Result;
+                        temp = tempTask.Result;
+                        reference = refTask.Result;
+                        success = true;
                         IsConnectionDown = false;
                     }
                     else
                     {
-                        Debug.WriteLine("[TIMEOUT] Referencia – fallback");
+                        Debug.WriteLine("[TIMEOUT] Čítanie údajov z PLC");
+                        _modbusClient.Disconnect();
                         IsConnectionDown = true;
                     }
                 }
@@ -151,24 +140,25 @@ namespace HMI_TemperatureControl
                     IsConnectionDown = true;
                 }
 
-                float tempToAdd = hasNew ? lastTemp : CurrentTemperature;
-                float refToAdd = hasNew ? lastRef : ReferenceTemperature;
+                if (!success)
+                {
+                    await Task.Delay(1000, token);
+                    continue;
+                }
 
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    Debug.WriteLine($"[Graf] Pridávam bod: {tempToAdd} (fallback: {!hasNew})");
+                    CurrentTemperature = temp;
+                    ReferenceTemperature = reference;
 
-                    CurrentTemperature = tempToAdd;
-                    ReferenceTemperature = refToAdd;
-
-                    FullTemperatureData.Add(tempToAdd);
-                    FullReferenceData.Add(refToAdd);
+                    FullTemperatureData.Add(temp);
+                    FullReferenceData.Add(reference);
 
                     if (FullTemperatureData.Count > 1000) FullTemperatureData.RemoveAt(0);
                     if (FullReferenceData.Count > 1000) FullReferenceData.RemoveAt(0);
 
-                    TemperatureData.Add(new ObservableValue(tempToAdd));
-                    ReferenceSeriesData.Add(new ObservableValue(refToAdd));
+                    TemperatureData.Add(new ObservableValue(temp));
+                    ReferenceSeriesData.Add(new ObservableValue(reference));
 
                     if (TemperatureData.Count > DisplayedItemCount)
                         TemperatureData.RemoveAt(0);
@@ -193,12 +183,7 @@ namespace HMI_TemperatureControl
 
         private async Task WriteReferenceAsync()
         {
-            if (!_modbusClient.IsConnected)
-            {
-                IsConnectionDown = true;
-                return;
-            }
-             
+            if (!_modbusClient.IsConnected) return;
             if (float.TryParse(NewReferenceValue, out float value))
             {
                 try
@@ -210,11 +195,7 @@ namespace HMI_TemperatureControl
                         ReferenceWritten?.Invoke(this, new ReferenceWrittenEventArgs(value));
                     });
                 }
-                catch
-                {
-                    await Toast.Make("Nepodarilo sa zapísať referenciu.").Show();
-                    IsConnectionDown = true;
-                }
+                catch { await Toast.Make("Nepodarilo sa zapísať referenciu.").Show(); }
             }
         }
 
