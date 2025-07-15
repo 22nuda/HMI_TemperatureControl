@@ -14,6 +14,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
+// ... (usings sú rovnaké)
+
 namespace HMI_TemperatureControl
 {
     public class ReferenceWrittenEventArgs : EventArgs
@@ -98,38 +100,36 @@ namespace HMI_TemperatureControl
                     try { await _modbusClient.ConnectAsync("192.168.0.10"); } catch { }
                 }
 
-                try
-                {
-                    var tempTask = _modbusClient.ReadTemperatureFloatAsync(0);
-                    if (await Task.WhenAny(tempTask, Task.Delay(1000)) == tempTask)
-                    {
-                        lastTemp = tempTask.Result;
-                        hasNew = true;
-                    }
-                    else
-                    {
-                        Debug.WriteLine("[TIMEOUT] Teplota – fallback");
-                        _modbusClient.Disconnect();
-                    }
+                // Čítanie teploty s timeoutom
+                Task<float> tempTask = _modbusClient.ReadTemperatureFloatAsync(0);
+                Task delayTask1 = Task.Delay(1000, token);
 
-                    var refTask = _modbusClient.ReadReferenceTemperatureAsync();
-                    if (await Task.WhenAny(refTask, Task.Delay(1000)) == refTask)
-                    {
-                        lastRef = refTask.Result;
-                    }
-                    else
-                    {
-                        Debug.WriteLine("[TIMEOUT] Referencia – fallback");
-                    }
-                }
-                catch (Exception ex)
+                if (await Task.WhenAny(tempTask, delayTask1) == tempTask && tempTask.IsCompletedSuccessfully)
                 {
-                    Debug.WriteLine($"[Modbus ERROR] {ex.Message}");
+                    lastTemp = tempTask.Result;
+                    hasNew = true;
+                }
+                else
+                {
+                    Debug.WriteLine("[TIMEOUT] Teplota – fallback");
                     _modbusClient.Disconnect();
                 }
 
+                // Čítanie referencie s timeoutom
+                Task<float> refTask = _modbusClient.ReadReferenceTemperatureAsync();
+                Task delayTask2 = Task.Delay(1000, token);
+
+                if (await Task.WhenAny(refTask, delayTask2) == refTask && refTask.IsCompletedSuccessfully)
+                {
+                    lastRef = refTask.Result;
+                }
+                else
+                {
+                    Debug.WriteLine("[TIMEOUT] Referencia – fallback");
+                }
+
                 float tempToAdd = hasNew ? lastTemp : CurrentTemperature;
-                float refToAdd = hasNew ? lastRef : ReferenceTemperature;
+                float refToAdd = lastRef;
 
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
