@@ -186,6 +186,7 @@ namespace HMI_TemperatureControl
             }
         }
 
+
         protected void OnPropertyChanged(string name) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
