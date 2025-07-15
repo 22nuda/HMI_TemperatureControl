@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Maui.Alerts;
+using CommunityToolkit.Maui.Alerts;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
@@ -8,8 +8,10 @@ using SkiaSharp;
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Input;
 
 namespace HMI_TemperatureControl
@@ -17,159 +19,141 @@ namespace HMI_TemperatureControl
     public class ReferenceWrittenEventArgs : EventArgs
     {
         public float Value { get; set; }
-
-        public ReferenceWrittenEventArgs(float value)
-        {
-            Value = value;
-        }
+        public ReferenceWrittenEventArgs(float value) => Value = value;
     }
 
-    public class TemperatureViewModel : INotifyPropertyChanged
+    public class TemperatureViewModel : INotifyPropertyChanged, IDisposable
     {
         private readonly ModbusClient _modbusClient;
-        private readonly Timer _timer;
+        private CancellationTokenSource _readCancellationTokenSource = new();
         private int _displayedItemCount = 60;
 
-        private float _currentTemperature;
+        private float _currentTemperature = 0;
+        private float _referenceTemperature = 0;
+
         public float CurrentTemperature
         {
             get => _currentTemperature;
-            set
-            {
-                if (_currentTemperature != value)
-                {
-                    _currentTemperature = value;
-                    OnPropertyChanged(nameof(CurrentTemperature));
-                }
-            }
+            set { if (_currentTemperature != value) { _currentTemperature = value; OnPropertyChanged(nameof(CurrentTemperature)); } }
         }
 
-        private float _referenceTemperature;
         public float ReferenceTemperature
         {
             get => _referenceTemperature;
-            set
-            {
-                if (_referenceTemperature != value)
-                {
-                    _referenceTemperature = value;
-                    OnPropertyChanged(nameof(ReferenceTemperature));
-                }
-            }
+            set { if (_referenceTemperature != value) { _referenceTemperature = value; OnPropertyChanged(nameof(ReferenceTemperature)); } }
         }
 
         private string _newReferenceValue = string.Empty;
         public string NewReferenceValue
         {
             get => _newReferenceValue;
-            set
-            {
-                if (_newReferenceValue != value)
-                {
-                    _newReferenceValue = value;
-                    OnPropertyChanged(nameof(NewReferenceValue));
-                }
-            }
+            set { if (_newReferenceValue != value) { _newReferenceValue = value; OnPropertyChanged(nameof(NewReferenceValue)); } }
         }
 
         public ICommand WriteReferenceCommand { get; }
 
         public ObservableCollection<ObservableValue> TemperatureData { get; } = new();
         public ObservableCollection<ObservableValue> ReferenceSeriesData { get; } = new();
-
         public List<float> FullTemperatureData { get; } = new();
         public List<float> FullReferenceData { get; } = new();
 
         public int DisplayedItemCount
         {
             get => _displayedItemCount;
-            set
-            {
-                if (_displayedItemCount != value)
-                {
-                    _displayedItemCount = value;
-                    OnPropertyChanged(nameof(DisplayedItemCount));
-                    UpdateChartSeries();
-                }
-            }
+            set { if (_displayedItemCount != value) { _displayedItemCount = value; OnPropertyChanged(nameof(DisplayedItemCount)); UpdateChartSeries(); } }
         }
 
         public ISeries[] TemperatureSeries => new ISeries[]
         {
-            new LineSeries<ObservableValue>
-            {
-                Values = TemperatureData,
-                Fill = null,
-                GeometrySize = 4,
-                Name = "Teplota"
-            },
-            new LineSeries<ObservableValue>
-            {
-                Values = ReferenceSeriesData,
-                Fill = null,
-                GeometrySize = 0,
-                Stroke = new SolidColorPaint(SKColors.Red, 2),
-                Name = "Referenčná"
-            }
+            new LineSeries<ObservableValue> { Values = TemperatureData, Fill = null, GeometrySize = 6, Name = "Teplota", LineSmoothness = 0, Stroke = new SolidColorPaint(SKColors.Yellow, 2) },
+            new LineSeries<ObservableValue> { Values = ReferenceSeriesData, Fill = null, GeometrySize = 0, Stroke = new SolidColorPaint(SKColors.Red, 2), Name = "Referenčná" }
         };
 
-        public Axis[] XAxes => new Axis[]
-        {
-            new Axis
-            {
-                LabelsRotation = 0,
-                IsVisible = false
-            }
-        };
-
-        public Axis[] YAxes => new Axis[]
-        {
-            new Axis
-            {
-                Name = "°C",
-                LabelsPaint = new SolidColorPaint(SKColors.Black),
-                NamePaint = new SolidColorPaint(SKColors.Black),
-                MinLimit = 0,
-                MaxLimit = 40
-            }
-        };
+        public Axis[] XAxes => new Axis[] { new Axis { LabelsRotation = 0, IsVisible = false } };
+        public Axis[] YAxes => new Axis[] { new Axis { Name = "°C", LabelsPaint = new SolidColorPaint(SKColors.White), NamePaint = new SolidColorPaint(SKColors.White), MinLimit = 0, MaxLimit = 40 } };
 
         public event EventHandler<ReferenceWrittenEventArgs>? ReferenceWritten;
+        public event PropertyChangedEventHandler? PropertyChanged;
 
         public TemperatureViewModel(ModbusClient modbusClient)
         {
             _modbusClient = modbusClient;
-            _modbusClient.Connect("192.168.0.10");
-            WriteReferenceCommand = new Command(WriteReference);
-            _timer = new Timer(UpdateTemperature, null, 0, 1000);
+            WriteReferenceCommand = new Command(async () => await WriteReferenceAsync());
+            Task.Run(async () => await TemperatureLoopAsync(_readCancellationTokenSource.Token));
         }
 
-        private void UpdateTemperature(object? state)
+        private async Task TemperatureLoopAsync(CancellationToken token)
         {
-            if (!_modbusClient.IsConnected) return;
+            float lastTemp = 0f;
+            float lastRef = 0f;
 
-            try
+            try { await _modbusClient.ConnectAsync("192.168.0.10"); } catch { }
+
+            while (!token.IsCancellationRequested)
             {
-                float temperature = _modbusClient.ReadTemperatureFloat(0);
-                float reference = _modbusClient.ReadReferenceTemperature();
+                bool hasNew = false;
 
-                App.Current.Dispatcher.Dispatch(() =>
+                if (!_modbusClient.IsConnected)
                 {
-                    CurrentTemperature = temperature;
-                    ReferenceTemperature = reference;
+                    try { await _modbusClient.ConnectAsync("192.168.0.10"); } catch { }
+                }
 
-                    FullTemperatureData.Add(temperature);
-                    FullReferenceData.Add(reference);
+                try
+                {
+                    var tempTask = _modbusClient.ReadTemperatureFloatAsync(0);
+                    if (await Task.WhenAny(tempTask, Task.Delay(1000)) == tempTask)
+                    {
+                        lastTemp = tempTask.Result;
+                        hasNew = true;
+                    }
+                    else
+                    {
+                        Debug.WriteLine("[TIMEOUT] Teplota – fallback");
+                        _modbusClient.Disconnect();
+                    }
+
+                    var refTask = _modbusClient.ReadReferenceTemperatureAsync();
+                    if (await Task.WhenAny(refTask, Task.Delay(1000)) == refTask)
+                    {
+                        lastRef = refTask.Result;
+                    }
+                    else
+                    {
+                        Debug.WriteLine("[TIMEOUT] Referencia – fallback");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[Modbus ERROR] {ex.Message}");
+                    _modbusClient.Disconnect();
+                }
+
+                float tempToAdd = hasNew ? lastTemp : CurrentTemperature;
+                float refToAdd = hasNew ? lastRef : ReferenceTemperature;
+
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    Debug.WriteLine($"[Graf] Pridávam bod: {tempToAdd} (fallback: {!hasNew})");
+
+                    CurrentTemperature = tempToAdd;
+                    ReferenceTemperature = refToAdd;
+
+                    FullTemperatureData.Add(tempToAdd);
+                    FullReferenceData.Add(refToAdd);
 
                     if (FullTemperatureData.Count > 1000) FullTemperatureData.RemoveAt(0);
                     if (FullReferenceData.Count > 1000) FullReferenceData.RemoveAt(0);
 
-                    UpdateChartSeries();
+                    TemperatureData.Add(new ObservableValue(tempToAdd));
+                    ReferenceSeriesData.Add(new ObservableValue(refToAdd));
+
+                    if (TemperatureData.Count > DisplayedItemCount)
+                        TemperatureData.RemoveAt(0);
+                    if (ReferenceSeriesData.Count > DisplayedItemCount)
+                        ReferenceSeriesData.RemoveAt(0);
                 });
-            }
-            catch (Exception)
-            {
-                // voliteľné logovanie
+
+                try { await Task.Delay(1000, token); } catch { break; }
             }
         }
 
@@ -178,28 +162,37 @@ namespace HMI_TemperatureControl
             TemperatureData.Clear();
             ReferenceSeriesData.Clear();
 
-            var tempSlice = FullTemperatureData.TakeLast(DisplayedItemCount);
-            var refSlice = FullReferenceData.TakeLast(DisplayedItemCount);
-
-            foreach (var t in tempSlice) TemperatureData.Add(new ObservableValue(t));
-            foreach (var r in refSlice) ReferenceSeriesData.Add(new ObservableValue(r));
+            foreach (var t in FullTemperatureData.TakeLast(DisplayedItemCount))
+                TemperatureData.Add(new ObservableValue(t));
+            foreach (var r in FullReferenceData.TakeLast(DisplayedItemCount))
+                ReferenceSeriesData.Add(new ObservableValue(r));
         }
 
-        private void WriteReference()
+        private async Task WriteReferenceAsync()
         {
             if (!_modbusClient.IsConnected) return;
-
             if (float.TryParse(NewReferenceValue, out float value))
             {
-                _modbusClient.WriteReferenceTemperature(value);
-                ReferenceTemperature = value;
-
-                ReferenceWritten?.Invoke(this, new ReferenceWrittenEventArgs(value));
+                try
+                {
+                    await _modbusClient.WriteReferenceTemperatureAsync(value);
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        ReferenceTemperature = value;
+                        ReferenceWritten?.Invoke(this, new ReferenceWrittenEventArgs(value));
+                    });
+                }
+                catch { await Toast.Make("Nepodarilo sa zapísať referenciu.").Show(); }
             }
         }
 
-        public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged(string name) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+        public void Dispose()
+        {
+            _readCancellationTokenSource.Cancel();
+            _modbusClient.Disconnect();
+        }
     }
 }
