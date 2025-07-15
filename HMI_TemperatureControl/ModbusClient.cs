@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Net.Sockets;
 using NModbus;
+using System.Threading.Tasks;
 
 namespace HMI_TemperatureControl
 {
@@ -11,24 +12,23 @@ namespace HMI_TemperatureControl
 
         public bool IsConnected => tcpClient?.Connected ?? false;
 
-        public void Connect(string ipAddress, int port = 502)
+        public async Task ConnectAsync(string ipAddress, int port = 502)
         {
             tcpClient = new TcpClient();
-            tcpClient.Connect(ipAddress, port);
-
+            await tcpClient.ConnectAsync(ipAddress, port).ConfigureAwait(false);
             var factory = new ModbusFactory();
             modbusMaster = factory.CreateMaster(tcpClient);
         }
 
-        public float ReadTemperatureFloat(ushort startAddress)
+        public async Task<float> ReadTemperatureFloatAsync(ushort startAddress)
         {
             if (modbusMaster == null)
                 throw new InvalidOperationException("Modbus master is not initialized.");
 
-            ushort[] registers = modbusMaster.ReadHoldingRegisters(1, startAddress, 2);
+            ushort[] registers = await modbusMaster.ReadHoldingRegistersAsync(1, startAddress, 2)
+                                                  .ConfigureAwait(false);
 
             byte[] bytes = new byte[4];
-
             bytes[0] = (byte)(registers[1] & 0xFF);
             bytes[1] = (byte)((registers[1] >> 8) & 0xFF);
             bytes[2] = (byte)(registers[0] & 0xFF);
@@ -37,12 +37,12 @@ namespace HMI_TemperatureControl
             return BitConverter.ToSingle(bytes, 0);
         }
 
-        public float ReadReferenceTemperature()
+        public Task<float> ReadReferenceTemperatureAsync()
         {
-            return ReadTemperatureFloat(100); // registre 100 a 101
+            return ReadTemperatureFloatAsync(100);
         }
 
-        public void WriteReferenceTemperature(float value)
+        public async Task WriteReferenceTemperatureAsync(float value)
         {
             if (modbusMaster == null)
                 throw new InvalidOperationException("Modbus master is not initialized.");
@@ -50,11 +50,12 @@ namespace HMI_TemperatureControl
             byte[] bytes = BitConverter.GetBytes(value);
 
             ushort[] registers = new ushort[2];
-            registers[0] = (ushort)((bytes[3] << 8) | bytes[2]); // High word
-            registers[1] = (ushort)((bytes[1] << 8) | bytes[0]); // Low word
+            registers[0] = (ushort)((bytes[3] << 8) | bytes[2]);
+            registers[1] = (ushort)((bytes[1] << 8) | bytes[0]);
 
-            modbusMaster.WriteMultipleRegisters(1, 100, registers);
+            await modbusMaster.WriteMultipleRegistersAsync(1, 100, registers).ConfigureAwait(false);
         }
+
 
         public void Disconnect()
         {
