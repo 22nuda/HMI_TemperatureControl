@@ -1,3 +1,4 @@
+
 using CommunityToolkit.Maui.Alerts;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
@@ -13,6 +14,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using System.Collections.Generic;
 
 namespace HMI_TemperatureControl
 {
@@ -30,6 +32,22 @@ namespace HMI_TemperatureControl
 
         private float _currentTemperature = 0;
         private float _referenceTemperature = 0;
+
+        private bool _isConnectionDown;
+        public bool IsConnectionDown
+        {
+            get => _isConnectionDown;
+            set
+            {
+                if (_isConnectionDown != value)
+                {
+                    _isConnectionDown = value;
+                    OnPropertyChanged(nameof(IsConnectionDown));
+                }
+            }
+        }
+
+        public List<int> AvailableItemCounts { get; } = new() { 30, 50, 100, 200 };
 
         public float CurrentTemperature
         {
@@ -105,27 +123,32 @@ namespace HMI_TemperatureControl
                     {
                         lastTemp = tempTask.Result;
                         hasNew = true;
+                        IsConnectionDown = false;
                     }
                     else
                     {
                         Debug.WriteLine("[TIMEOUT] Teplota – fallback");
                         _modbusClient.Disconnect();
+                        IsConnectionDown = true;
                     }
 
                     var refTask = _modbusClient.ReadReferenceTemperatureAsync();
                     if (await Task.WhenAny(refTask, Task.Delay(1000)) == refTask)
                     {
                         lastRef = refTask.Result;
+                        IsConnectionDown = false;
                     }
                     else
                     {
                         Debug.WriteLine("[TIMEOUT] Referencia – fallback");
+                        IsConnectionDown = true;
                     }
                 }
                 catch (Exception ex)
                 {
                     Debug.WriteLine($"[Modbus ERROR] {ex.Message}");
                     _modbusClient.Disconnect();
+                    IsConnectionDown = true;
                 }
 
                 float tempToAdd = hasNew ? lastTemp : CurrentTemperature;
@@ -170,7 +193,12 @@ namespace HMI_TemperatureControl
 
         private async Task WriteReferenceAsync()
         {
-            if (!_modbusClient.IsConnected) return;
+            if (!_modbusClient.IsConnected)
+            {
+                IsConnectionDown = true;
+                return;
+            }
+
             if (float.TryParse(NewReferenceValue, out float value))
             {
                 try
@@ -182,10 +210,13 @@ namespace HMI_TemperatureControl
                         ReferenceWritten?.Invoke(this, new ReferenceWrittenEventArgs(value));
                     });
                 }
-                catch { await Toast.Make("Nepodarilo sa zapísať referenciu.").Show(); }
+                catch
+                {
+                    await Toast.Make("Nepodarilo sa zapísať referenciu.").Show();
+                    IsConnectionDown = true;
+                }
             }
         }
-
 
         protected void OnPropertyChanged(string name) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

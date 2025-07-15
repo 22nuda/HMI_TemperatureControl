@@ -1,47 +1,53 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="HMI_TemperatureControl.MainPage"
              xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
-             Title="HMI - Teplota">
+             x:Class="HMI_TemperatureControl.MainPage"
+             Title="HMI Teplota">
 
-    <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="25">
+    <Grid Padding="10">
+        <!-- 🔴 Oznámenie o výpadku spojenia -->
+        <Label Text="Connection Down PLC1"
+               TextColor="Red"
+               FontSize="14"
+               FontAttributes="Bold"
+               HorizontalOptions="End"
+               VerticalOptions="Start"
+               Margin="0,10,10,0"
+               IsVisible="{Binding IsConnectionDown}" />
 
-            <Label Text="Aktuálna teplota:" FontSize="24" HorizontalOptions="Center"/>
-            <Label Text="{Binding CurrentTemperature, StringFormat='{}{0:F1} °C'}"
-                   FontSize="32" TextColor="DarkBlue"
-                   HorizontalOptions="Center"/>
+        <ScrollView>
+            <VerticalStackLayout Spacing="20">
 
-            <lvc:CartesianChart
-                Series="{Binding TemperatureSeries}"
-                XAxes="{Binding XAxes}"
-                YAxes="{Binding YAxes}"
-                HeightRequest="250"/>
+                <Label Text="Aktuálna teplota:" FontAttributes="Bold" />
+                <Label Text="{Binding CurrentTemperature, StringFormat='{0:F1} °C'}"
+                       FontSize="24"
+                       TextColor="Yellow" />
 
-            <Label Text="Počet zobrazovaných bodov:"/>
-            <Picker SelectedItem="{Binding DisplayedItemCount}" SelectedIndexChanged="OnItemCountChanged">
-                <Picker.ItemsSource>
-                    <x:Array Type="{x:Type x:Int32}">
-                        <x:Int32>30</x:Int32>
-                        <x:Int32>60</x:Int32>
-                        <x:Int32>120</x:Int32>
-                        <x:Int32>300</x:Int32>
-                    </x:Array>
-                </Picker.ItemsSource>
-            </Picker>
+                <Label Text="Referenčná teplota:" FontAttributes="Bold" />
+                <Label Text="{Binding ReferenceTemperature, StringFormat='{0:F1} °C'}"
+                       FontSize="24"
+                       TextColor="Red" />
 
-            <Label Text="Referenčná teplota:" FontSize="18"/>
-            <Label Text="{Binding ReferenceTemperature, StringFormat='{}Aktuálna referencia: {0:F1} °C'}"
-                   FontSize="16" TextColor="DarkRed"/>
+                <Entry Placeholder="Zadaj novú referenciu"
+                       Text="{Binding NewReferenceValue}" 
+                       Keyboard="Numeric" />
 
-            <Entry Placeholder="Zadaj novú referenciu"
-                   Text="{Binding NewReferenceValue}"
-                   Keyboard="Numeric"/>
+                <Button Text="Odoslať referenciu"
+                        Command="{Binding WriteReferenceCommand}" />
 
-            <Button Text="Odoslať referenciu"
-                    Command="{Binding WriteReferenceCommand}" />
+                <Picker Title="Počet bodov v grafe"
+                        ItemsSource="{Binding AvailableItemCounts}"
+                        SelectedItem="{Binding DisplayedItemCount}" />
 
-        </VerticalStackLayout>
-    </ScrollView>
+                <lvc:CartesianChart
+                    Series="{Binding TemperatureSeries}"
+                    XAxes="{Binding XAxes}"
+                    YAxes="{Binding YAxes}"
+                    HeightRequest="300"
+                    LegendPosition="Top"
+                    Margin="0,20,0,0" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
 </ContentPage>
