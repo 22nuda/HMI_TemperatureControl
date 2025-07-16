@@ -217,6 +217,7 @@ namespace HMI_TemperatureControl
             LoadButton.IsEnabled = false;
         }
 
+
         private async void OnLoadProfileClicked(object sender, EventArgs e)
         {
             if (selectedProfile == null) return;
