@@ -17,6 +17,7 @@
                Margin="10" />  
 
         
+        
         <!-- 📈 Zvyšok UI -->  
         <ScrollView AbsoluteLayout.LayoutBounds="0,1,1,1"  
                     AbsoluteLayout.LayoutFlags="All">  
