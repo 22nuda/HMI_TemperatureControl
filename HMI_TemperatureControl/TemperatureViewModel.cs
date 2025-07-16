@@ -135,8 +135,18 @@ namespace HMI_TemperatureControl
         };
 
         public Axis[] XAxes => new Axis[] { new Axis { LabelsRotation = 0, IsVisible = false } };
-        public Axis[] YAxes => new Axis[] { new Axis { Name = "°C", LabelsPaint = new SolidColorPaint(SKColors.White), NamePaint = new SolidColorPaint(SKColors.White),
-                                                      MinLimit = 0, MaxLimit = 40 } };
+        public Axis[] YAxes => new Axis[]
+{
+    new Axis
+    {
+        Name = "°C",
+        LabelsPaint = new SolidColorPaint(SKColors.White),
+        NamePaint = new SolidColorPaint(SKColors.White)
+        // MinLimit = 0,
+        // MaxLimit = 40
+    }
+};
+
 
         public string Title { get; private set; } = string.Empty;
         public bool HasReference => _variables.Count >= 2;
