@@ -185,6 +185,7 @@ namespace HMI_TemperatureControl
             // Uložíme názov pred zmazaním
             string profileNameToDelete = selectedProfile?.Name ?? string.Empty;
 
+
             // Remove profile from both lists
             ProfileManager.Profiles.Remove(selectedProfile);
             if (Profiles.Contains(selectedProfile))
