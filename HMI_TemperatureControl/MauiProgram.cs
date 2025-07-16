@@ -23,11 +23,9 @@ namespace HMI_TemperatureControl
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                 });
 
-            builder.Services.AddSingleton<ModbusClient>();
-            builder.Services.AddSingleton<TemperatureViewModel>();
+            // (Removed singleton registrations for ModbusClient/TemperatureViewModel since multiple instances are used per profile)
 
             return builder.Build();
         }
     }
 }
-

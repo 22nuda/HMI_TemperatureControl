@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<Shell
-    x:Class="HMI_TemperatureControl.AppShell"
-    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:local="clr-namespace:HMI_TemperatureControl"
-    Title="HMI_TemperatureControl">
+<Shell x:Class="HMI_TemperatureControl.AppShell"
+       xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:local="clr-namespace:HMI_TemperatureControl"
+       Title="HMI_TemperatureControl">
 
-    <ShellContent
-        Title="Home"
-        ContentTemplate="{DataTemplate local:MainPage}"
-        Route="MainPage" />
-
+    <!-- Profile management page -->
+    <ShellContent Title="Profily"
+                 ContentTemplate="{DataTemplate local:ProfilePage}"
+                 Route="ProfilePage" />
+    <!-- Main page (with loaded profile) -->
+    <ShellContent Title="Home"
+                 ContentTemplate="{DataTemplate local:MainPage}"
+                 Route="MainPage" />
 </Shell>

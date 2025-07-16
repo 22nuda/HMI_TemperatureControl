@@ -1,79 +1,77 @@
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"  
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"  
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"  
-             x:Class="HMI_TemperatureControl.MainPage"  
-             Title="HMI Teplota">  
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
+             xmlns:local="clr-namespace:HMI_TemperatureControl"
+             x:Class="HMI_TemperatureControl.MainPage"
+             Title="HMI Teplota">
+    <ScrollView>
+        <VerticalStackLayout Padding="10" Spacing="20">
+            <!-- Dynamically generate a section for each PLC in the current profile -->
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding PLCViewModels}" Spacing="30">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="local:TemperatureViewModel">
+                        <Frame BorderColor="#CCCCCC" CornerRadius="5" Padding="10">
+                            <VerticalStackLayout>
+                                <!-- PLC Title and connection status -->
+                                <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="18" HorizontalOptions="Center" />
+                                <Label Text="Spojenie prerušené"
+                                       TextColor="Red" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center"
+                                       IsVisible="{Binding IsConnectionDown}" />
 
-    <AbsoluteLayout>  
+                                <!-- Current and Reference temperatures side by side -->
+                                <HorizontalStackLayout HorizontalOptions="Center" Spacing="40">
+                                    <VerticalStackLayout>
+                                        <Label Text="Aktuálna teplota:" FontAttributes="Bold" HorizontalOptions="Center" />
+                                        <Label Text="{Binding CurrentTemperature, StringFormat='{0:F1} °C'}"
+                                               FontSize="24" TextColor="Blue" HorizontalOptions="Center" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout>
+                                        <Label Text="Referenčná teplota:" FontAttributes="Bold" HorizontalOptions="Center"
+                                               IsVisible="{Binding HasReference}" />
+                                        <Label Text="{Binding ReferenceTemperature, StringFormat='{0:F1} °C'}"
+                                               FontSize="24" TextColor="Red" HorizontalOptions="Center"
+                                               IsVisible="{Binding HasReference}" />
+                                    </VerticalStackLayout>
+                                </HorizontalStackLayout>
 
-        <!-- 🔝 Horný panel: Stav spojenia -->  
-        <Label Text="Connection Down PLC1"  
-               TextColor="Red"  
-               FontSize="14"  
-               FontAttributes="Bold"  
-               AbsoluteLayout.LayoutBounds="1,0,AutoSize,AutoSize"  
-               AbsoluteLayout.LayoutFlags="PositionProportional"  
-               IsVisible="{Binding IsConnectionDown}"  
-               Margin="10" />  
+                                <!-- Reference input and send button -->
+                                <Entry Placeholder="Zadaj novú referenciu"
+                                       Text="{Binding NewReferenceValue}"
+                                       Keyboard="Numeric"
+                                       IsVisible="{Binding HasReference}" />
+                                <Button Text="Odoslať referenciu"
+                                        Command="{Binding WriteReferenceCommand}"
+                                        IsVisible="{Binding HasReference}" />
 
-        
-        
-        <!-- 📈 Zvyšok UI -->  
-        <ScrollView AbsoluteLayout.LayoutBounds="0,1,1,1"  
-                    AbsoluteLayout.LayoutFlags="All">  
-            <VerticalStackLayout Spacing="20" Padding="10">  
+                                <!-- Graph point count selector -->
+                                <Picker Title="Počet bodov v grafe"
+                                        ItemsSource="{Binding AvailableItemCounts}"
+                                        SelectedItem="{Binding DisplayedItemCount, Mode=TwoWay}" />
 
-                <!-- 🔄 Aktuálna a referenčná teplota vedľa seba -->  
-                <HorizontalStackLayout HorizontalOptions="Center" Spacing="40">  
+                                <!-- Line chart for temperature vs reference -->
+                                <lvc:CartesianChart Series="{Binding TemperatureSeries}"
+                                                    XAxes="{Binding XAxes}"
+                                                    YAxes="{Binding YAxes}"
+                                                    HeightRequest="300"
+                                                    LegendPosition="Top"
+                                                    Margin="0,20,0,0" />
 
-                    <!-- Aktuálna teplota -->  
-                    <VerticalStackLayout>  
-                        <Label Text="Aktuálna teplota:" FontAttributes="Bold" HorizontalOptions="Center" />  
-                        <Label Text="{Binding CurrentTemperature, StringFormat='{0:F1} °C'}"  
-                               FontSize="24"  
-                               TextColor="Blue"  
-                               HorizontalOptions="Center" />  
-                    </VerticalStackLayout>  
+                                <!-- Timestamp of last read -->
+                                <Label Text="{Binding LastTimestamp}"
+                                       HorizontalOptions="Center"
+                                       FontSize="14"
+                                       TextColor="Gray"
+                                       Margin="0,5,0,0" />
+                            </VerticalStackLayout>
+                        </Frame>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
 
-                    <!-- Referenčná teplota -->  
-                    <VerticalStackLayout>  
-                        <Label Text="Referenčná teplota:" FontAttributes="Bold" HorizontalOptions="Center" />  
-                        <Label Text="{Binding ReferenceTemperature, StringFormat='{0:F1} °C'}"  
-                               FontSize="24"  
-                               TextColor="Red"  
-                               HorizontalOptions="Center" />  
-                    </VerticalStackLayout>  
-
-                </HorizontalStackLayout>  
-
-                <Entry Placeholder="Zadaj novú referenciu"  
-                       Text="{Binding NewReferenceValue}"   
-                       Keyboard="Numeric" />  
-
-                <Button Text="Odoslať referenciu"  
-                        Command="{Binding WriteReferenceCommand}" />  
-
-                <Picker Title="Počet bodov v grafe"  
-                        ItemsSource="{Binding AvailableItemCounts}"  
-                        SelectedItem="{Binding DisplayedItemCount}" />  
-
-                <lvc:CartesianChart  
-                    Series="{Binding TemperatureSeries}"  
-                    XAxes="{Binding XAxes}"  
-                    YAxes="{Binding YAxes}"  
-                    HeightRequest="300"  
-                    LegendPosition="Top"  
-                    Margin="0,20,0,0" />  
-
-                <!-- 🕒 Timestamp posledného merania -->  
-                <Label Text="{Binding LastTimestamp}"  
-                       HorizontalOptions="Center"  
-                       FontSize="14"  
-                       TextColor="Gray"  
-                       Margin="0,0,0,10" />  
-
-            </VerticalStackLayout>  
-        </ScrollView>  
-
-    </AbsoluteLayout>  
+    <!-- Toolbar button to open Profile management page -->
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Profily" Order="Primary" Priority="0" Clicked="OnProfilesClicked" />
+    </ContentPage.ToolbarItems>
 </ContentPage>

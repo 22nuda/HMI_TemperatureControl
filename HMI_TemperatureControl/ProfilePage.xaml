@@ -1,0 +1,77 @@
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:HMI_TemperatureControl"
+             xmlns:conv="clr-namespace:HMI_TemperatureControl"
+             x:Class="HMI_TemperatureControl.ProfilePage"
+             Title="Správa profilov">
+    <!-- Converter resource for enabling/disabling Remove PLC buttons -->
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <conv:GreaterThanOneConverter x:Key="GreaterThanOneConverter" />
+        </ResourceDictionary>
+    </ContentPage.Resources>
+
+    <VerticalStackLayout Padding="10" Spacing="10">
+        <!-- List of saved profiles -->
+        <CollectionView x:Name="ProfilesCollection"
+                        ItemsSource="{Binding Profiles}"
+                        SelectionMode="Single"
+                        SelectionChanged="OnProfileSelected"
+                        HeightRequest="200">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="local:Profile">
+                    <HorizontalStackLayout Padding="5">
+                        <Label Text="{Binding Name}" FontSize="16" VerticalOptions="Center" />
+                        <!-- (You can include PLC count if desired, e.g. "{Binding PLCs.Count} PLCs" -->
+                    </HorizontalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- Profile action buttons -->
+        <HorizontalStackLayout>
+            <Button x:Name="AddButton" Text="Pridať profil" Clicked="OnAddProfileClicked" />
+            <Button x:Name="EditButton" Text="Upraviť" IsEnabled="False" Clicked="OnEditProfileClicked" />
+            <Button x:Name="DeleteButton" Text="Zmazať" IsEnabled="False" Clicked="OnDeleteProfileClicked" />
+            <Button x:Name="LoadButton" Text="Načítať" IsEnabled="False" Clicked="OnLoadProfileClicked" />
+        </HorizontalStackLayout>
+
+        <!-- Profile editing section (hidden until Add/Edit) -->
+        <VerticalStackLayout x:Name="EditSection" IsVisible="False" Padding="10" Spacing="5">
+            <Label Text="Názov profilu:" FontAttributes="Bold" />
+            <Entry x:Name="ProfileNameEntry" Text="{Binding Name}" />
+
+            <Label Text="PLC zariadenia:" FontAttributes="Bold" />
+            <CollectionView x:Name="PLCConfigsCollection"
+                            ItemsSource="{Binding PLCs}"
+                            SelectionMode="None">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="local:PLCConfig">
+                        <Frame BorderColor="#CCC" CornerRadius="5" Padding="5" Margin="0,0,0,10">
+                            <VerticalStackLayout>
+                                <Label Text="PLC konfigurácia" FontAttributes="Bold" />
+                                <Entry Placeholder="Názov (voliteľné)" Text="{Binding Name}" />
+                                <Entry Placeholder="IP adresa" Text="{Binding IP}" />
+                                <HorizontalStackLayout>
+                                    <Entry Placeholder="Port" Text="{Binding Port}" WidthRequest="100" Keyboard="Numeric" />
+                                    <Entry Placeholder="ID" Text="{Binding ID}" WidthRequest="100" Keyboard="Numeric" />
+                                </HorizontalStackLayout>
+                                <Entry Placeholder="Adresy registrov (oddelené čiarkou)" Text="{Binding AddressList}" />
+                                <Button Text="Odstrániť PLC"
+                                        Clicked="OnRemovePLCClicked"
+                                        IsEnabled="{Binding Path=ItemsSource.Count, Source={RelativeSource AncestorType={x:Type CollectionView}}, Converter={StaticResource GreaterThanOneConverter}}" />
+                            </VerticalStackLayout>
+                        </Frame>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Button Text="Pridať PLC" Clicked="OnAddPLCClicked" />
+
+            <HorizontalStackLayout HorizontalOptions="End" Spacing="10" Margin="0,10,0,0">
+                <Button Text="Uložiť" Clicked="OnSaveProfileClicked" />
+                <Button Text="Zrušiť" Clicked="OnCancelEditClicked" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentPage>
