@@ -205,6 +205,7 @@ namespace HMI_TemperatureControl
             await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(selectedProfile.Name)}");
         }
 
+
         private void OnAddVariableClicked(object sender, EventArgs e)
         {
             if (sender is Button btn && btn.BindingContext is PLCConfig plc)
