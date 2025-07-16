@@ -222,6 +222,7 @@ namespace HMI_TemperatureControl
             }
         }
 
+
         private void OnRemoveVariableClicked(object sender, EventArgs e)
         {
             if (sender is Button btn && btn.BindingContext is PLCVariable variable)
