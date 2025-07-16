@@ -42,16 +42,44 @@
                                     <Entry Text="{Binding IP}" Placeholder="IP adresa" />
                                     <Entry Text="{Binding Port}" Placeholder="Port" Keyboard="Numeric" />
                                     <Entry Text="{Binding ID}" Placeholder="ID zariadenia" Keyboard="Numeric" />
-                                    <Entry Text="{Binding AddressList}" Placeholder="Adresy registrov (oddelené čiarkou)" />
-                                    <Button Text="Odstrániť PLC" Clicked="OnRemovePLCClicked"
-                                            IsEnabled="{Binding Source={RelativeSource AncestorType={x:Type CollectionView}}, Path=BindingContext.PLCs.Count, Converter={StaticResource GreaterThanOneConverter}}"
-                                            CommandParameter="{Binding .}" />
+
+                                    <!-- Sekcia pre veličiny -->
+                                    <Label Text="Veličiny:" FontAttributes="Bold" />
+                                    <CollectionView ItemsSource="{Binding Variables}" SelectionMode="None">
+                                        <CollectionView.ItemTemplate>
+                                            <DataTemplate>
+                                                <Frame BorderColor="DarkGray" Padding="10">
+                                                    <VerticalStackLayout Spacing="5">
+                                                        <Entry Text="{Binding Name}" Placeholder="Názov veličiny" />
+                                                        <Entry Text="{Binding ID}" Placeholder="ID veličiny" />
+                                                        <Entry Text="{Binding RegisterList}" Placeholder="Registre (napr. 0,1)" />
+                                                        <Entry Text="{Binding Unit}" Placeholder="Jednotka (napr. °C)" />
+                                                        <HorizontalStackLayout>
+                                                            <CheckBox IsChecked="{Binding IsWritable}" />
+                                                            <Label Text="Zapisovateľná" VerticalOptions="Center" />
+                                                        </HorizontalStackLayout>
+                                                        <HorizontalStackLayout>
+                                                            <CheckBox IsChecked="{Binding ShowInGraph}" />
+                                                            <Label Text="Zobraziť v grafe" VerticalOptions="Center" />
+                                                        </HorizontalStackLayout>
+                                                    </VerticalStackLayout>
+                                                </Frame>
+                                            </DataTemplate>
+                                        </CollectionView.ItemTemplate>
+                                    </CollectionView>
+
+                                    <!-- Tlačidlo na pridanie veličiny pre konkrétne PLC -->
+                                    <Button Text="Pridať veličinu" Clicked="OnAddVariableClicked" />
+
+                                    <!-- Tlačidlo na odstránenie PLC -->
+                                    <Button Text="Odstrániť PLC" Clicked="OnRemovePLCClicked" />
                                 </VerticalStackLayout>
                             </Frame>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
                 </CollectionView>
 
+                <!-- Tlačidlo na pridanie PLC (mimo CollectionView) -->
                 <Button Text="Pridať PLC" Clicked="OnAddPLCClicked" />
 
                 <HorizontalStackLayout Spacing="10">

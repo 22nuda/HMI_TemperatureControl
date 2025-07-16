@@ -28,11 +28,10 @@ namespace HMI_TemperatureControl
         private CancellationTokenSource _readCancellationTokenSource = new();
         private int _displayedItemCount = 60;
 
-        // Dynamic connection/config parameters for each PLC
         private string _ipAddress = string.Empty;
         private int _port = 502;
         private byte _unitId = 1;
-        private List<ushort> _addresses = new();
+        private List<PLCVariable> _variables = new();
 
         private float _currentTemperature = 0;
         private float _referenceTemperature = 0;
@@ -140,56 +139,51 @@ namespace HMI_TemperatureControl
                                                       MinLimit = 0, MaxLimit = 40 } };
 
         public string Title { get; private set; } = string.Empty;
-        public bool HasReference => _addresses.Count >= 2;
+        public bool HasReference => _variables.Count >= 2;
 
         public event EventHandler<ReferenceWrittenEventArgs>? ReferenceWritten;
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        // New constructor accepting PLC configuration
         public TemperatureViewModel(PLCConfig config, int index)
         {
             _modbusClient = new ModbusClient();
             _ipAddress = config.IP;
             _port = config.Port;
             _unitId = config.ID;
-            _addresses = (config.Addresses.Count > 0) ? new List<ushort>(config.Addresses) : new List<ushort>();
-            if (_addresses.Count == 0)
-            {
-                // Default addresses if none provided
-                _addresses.Add(0);
-                _addresses.Add(100);
-            }
-            // Set display title for this PLC (use name or default "PLC {index}")
+            _variables = config.Variables.ToList();
+
             Title = !string.IsNullOrEmpty(config.Name)
                         ? $"{config.Name} ({config.IP})"
                         : $"PLC {index + 1} ({config.IP})";
+
             WriteReferenceCommand = new Command(async () => await WriteReferenceAsync());
-            // Start background reading loop
             Task.Run(async () => await TemperatureLoopAsync(_readCancellationTokenSource.Token));
         }
 
         private async Task TemperatureLoopAsync(CancellationToken token)
         {
-            // Initial connection attempt
             try { await _modbusClient.ConnectAsync(_ipAddress, _port, _unitId); } catch { }
 
             while (!token.IsCancellationRequested)
             {
                 if (!_modbusClient.IsConnected)
                 {
-                    try { await _modbusClient.ConnectAsync(_ipAddress, _port, _unitId); }
-                    catch { /* Failed to reconnect, will retry */ }
+                    try { await _modbusClient.ConnectAsync(_ipAddress, _port, _unitId); } catch { }
                 }
 
                 bool success = false;
-                float[] values = Array.Empty<float>();
+                float[] values = new float[_variables.Count];
 
                 try
                 {
-                    // Launch read tasks for all configured addresses (each returns a float)
-                    var tasks = _addresses.Select(addr => _modbusClient.ReadTemperatureFloatAsync(addr)).ToArray();
+                    var tasks = _variables.Select(async v =>
+                    {
+                        if (v.Registers.Count >= 2)
+                            return await _modbusClient.ReadTemperatureFloatAsync(v.Registers[0]);
+                        return float.NaN;
+                    }).ToArray();
+
                     var allTask = Task.WhenAll(tasks);
-                    // Wait up to 1s for all reads to complete
                     if (await Task.WhenAny(allTask, Task.Delay(1000)) == allTask)
                     {
                         values = allTask.Result;
@@ -212,12 +206,10 @@ namespace HMI_TemperatureControl
 
                 if (!success)
                 {
-                    // Wait and retry if not successful
                     try { await Task.Delay(1000, token); } catch { break; }
                     continue;
                 }
 
-                // On successful read, update UI-bound properties on the main thread
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
                     if (values.Length > 0)
@@ -230,19 +222,10 @@ namespace HMI_TemperatureControl
                         ReferenceTemperature = values[1];
                         FullReferenceData.Add(values[1]);
                     }
-                    // If more values were read (extra variables), they are not graphed but could be used as needed
-                    if (values.Length > 2)
-                    {
-                        Debug.WriteLine($"[INFO] Extra values for {Title}: " +
-                                        string.Join(", ", values.Skip(2).Select(v => v.ToString("F2"))));
-                        // (Extra values can be handled here if needed, e.g., stored or displayed in future enhancements)
-                    }
 
-                    // Trim stored data to prevent uncontrolled growth
                     if (FullTemperatureData.Count > 1000) FullTemperatureData.RemoveAt(0);
                     if (FullReferenceData.Count > 1000) FullReferenceData.RemoveAt(0);
 
-                    // Update chart series collections
                     TemperatureData.Add(new ObservableValue(CurrentTemperature));
                     ReferenceSeriesData.Add(new ObservableValue(ReferenceTemperature));
                     if (TemperatureData.Count > DisplayedItemCount)
@@ -253,7 +236,6 @@ namespace HMI_TemperatureControl
                     LastTimestamp = DateTime.Now.ToString("HH:mm:ss dd.MM.yyyy");
                 });
 
-                // Wait 1 second between polls (respect cancellation)
                 try { await Task.Delay(1000, token); } catch { break; }
             }
         }
@@ -261,14 +243,13 @@ namespace HMI_TemperatureControl
         private async Task WriteReferenceAsync()
         {
             if (!_modbusClient.IsConnected) return;
-            // If no reference address is configured, do nothing
-            if (_addresses.Count < 2) return;
+            if (_variables.Count < 2 || _variables[1].Registers.Count < 2) return;
+
             if (float.TryParse(NewReferenceValue, out float value))
             {
                 try
                 {
-                    // Write the float value to the second configured address (reference)
-                    await _modbusClient.WriteReferenceTemperatureAsync(value, _addresses[1]);
+                    await _modbusClient.WriteReferenceTemperatureAsync(value, _variables[1].Registers[0]);
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
                         ReferenceTemperature = value;
@@ -284,7 +265,6 @@ namespace HMI_TemperatureControl
 
         private void UpdateChartSeries()
         {
-            // Rebuild the visible chart data when DisplayedItemCount changes
             TemperatureData.Clear();
             ReferenceSeriesData.Clear();
             foreach (var t in FullTemperatureData.TakeLast(DisplayedItemCount))

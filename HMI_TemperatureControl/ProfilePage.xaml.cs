@@ -2,6 +2,7 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace HMI_TemperatureControl
 {
@@ -64,8 +65,19 @@ namespace HMI_TemperatureControl
                     Port = plc.Port,
                     ID = plc.ID
                 };
-                plcCopy.Addresses.AddRange(plc.Addresses);
-                plcCopy.AddressList = string.Join(",", plcCopy.Addresses);
+                foreach (var variable in plc.Variables)
+                {
+                    var varCopy = new PLCVariable
+                    {
+                        Name = variable.Name,
+                        ID = variable.ID,
+                        RegisterList = variable.RegisterList,
+                        Unit = variable.Unit,
+                        IsWritable = variable.IsWritable,
+                        ShowInGraph = variable.ShowInGraph
+                    };
+                    plcCopy.Variables.Add(varCopy);
+                }
                 profileCopy.PLCs.Add(plcCopy);
             }
             StartEditingProfile(profileCopy);
@@ -75,13 +87,6 @@ namespace HMI_TemperatureControl
         {
             currentEditingProfile = profile;
             EditSection.BindingContext = currentEditingProfile;
-            foreach (var plc in currentEditingProfile.PLCs)
-            {
-                if (plc.Addresses.Count > 0 && string.IsNullOrEmpty(plc.AddressList))
-                {
-                    plc.AddressList = string.Join(",", plc.Addresses);
-                }
-            }
             ProfilesCollection.IsVisible = false;
             AddButton.IsVisible = false;
             EditButton.IsVisible = false;
@@ -113,22 +118,18 @@ namespace HMI_TemperatureControl
             if (currentEditingProfile == null) return;
             foreach (var plc in currentEditingProfile.PLCs)
             {
-                plc.Addresses.Clear();
-                if (!string.IsNullOrWhiteSpace(plc.AddressList))
+                foreach (var variable in plc.Variables)
                 {
-                    string[] parts = plc.AddressList.Split(new char[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                    foreach (var part in parts)
+                    variable.Registers.Clear();
+                    if (!string.IsNullOrWhiteSpace(variable.RegisterList))
                     {
-                        if (ushort.TryParse(part, out ushort addr))
+                        var parts = variable.RegisterList.Split(',', ';', ' ');
+                        foreach (var p in parts)
                         {
-                            plc.Addresses.Add(addr);
+                            if (ushort.TryParse(p, out ushort addr))
+                                variable.Registers.Add(addr);
                         }
                     }
-                }
-                if (plc.Addresses.Count == 0)
-                {
-                    plc.Addresses.Add(0);
-                    plc.Addresses.Add(100);
                 }
             }
             if (selectedProfile == null)
@@ -182,23 +183,19 @@ namespace HMI_TemperatureControl
                                              "Áno", "Nie");
             if (!confirm) return;
 
-            // Uložíme názov pred zmazaním
             string profileNameToDelete = selectedProfile?.Name ?? string.Empty;
-
-
-
-            // Remove profile from both lists
             ProfileManager.Profiles.Remove(selectedProfile);
             if (Profiles.Contains(selectedProfile))
                 Profiles.Remove(selectedProfile);
 
-            // Clear saved preference if needed
             string lastName = Preferences.Default.Get("LastProfileName", string.Empty);
             if (profileNameToDelete == lastName)
             {
                 Preferences.Default.Remove("LastProfileName");
             }
             selectedProfile = null;
+            ProfileManager.SaveProfiles();
+
         }
 
         private async void OnLoadProfileClicked(object sender, EventArgs e)
@@ -207,5 +204,22 @@ namespace HMI_TemperatureControl
             Preferences.Default.Set("LastProfileName", selectedProfile.Name);
             await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(selectedProfile.Name)}");
         }
+
+        private void OnAddVariableClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCConfig plc)
+            {
+                plc.Variables.Add(new PLCVariable
+                {
+                    Name = string.Empty,
+                    ID = string.Empty,
+                    RegisterList = string.Empty,
+                    Unit = "°C",
+                    IsWritable = false,
+                    ShowInGraph = false
+                });
+            }
+        }
+
     }
 }

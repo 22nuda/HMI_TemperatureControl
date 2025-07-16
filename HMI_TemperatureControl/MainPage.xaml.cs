@@ -47,20 +47,6 @@ namespace HMI_TemperatureControl
             for (int i = 0; i < profile.PLCs.Count; i++)
             {
                 var plcConfig = profile.PLCs[i];
-                if (plcConfig.Addresses.Count == 0 && !string.IsNullOrWhiteSpace(plcConfig.AddressList))
-                {
-                    foreach (var addrStr in plcConfig.AddressList.Split(new char[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
-                    {
-                        if (ushort.TryParse(addrStr, out ushort addr))
-                            plcConfig.Addresses.Add(addr);
-                    }
-                }
-                if (plcConfig.Addresses.Count == 0)
-                {
-                    plcConfig.Addresses.Add(0);
-                    plcConfig.Addresses.Add(100);
-                }
-
                 var vm = new TemperatureViewModel(plcConfig, i);
                 vm.ReferenceWritten += async (s, e) =>
                 {
