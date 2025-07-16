@@ -62,6 +62,8 @@
                                                             <CheckBox IsChecked="{Binding ShowInGraph}" />
                                                             <Label Text="Zobraziť v grafe" VerticalOptions="Center" />
                                                         </HorizontalStackLayout>
+                                                        <Button Text="Odstrániť veličinu" Clicked="OnRemoveVariableClicked" />
+
                                                     </VerticalStackLayout>
                                                 </Frame>
                                             </DataTemplate>

@@ -2,6 +2,7 @@
 using Microsoft.Maui.Controls;
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace HMI_TemperatureControl
 {
@@ -44,6 +45,18 @@ namespace HMI_TemperatureControl
                 return;
             }
 
+            // 🔧 Oprava: prevedieme RegisterList na Registers hneď po načítaní
+            foreach (var plc in profile.PLCs)
+            {
+                foreach (var variable in plc.Variables)
+                {
+                    variable.Registers = variable.RegisterList
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(s => ushort.TryParse(s.Trim(), out var val) ? val : (ushort)0)
+                        .ToList();
+                }
+            }
+
             for (int i = 0; i < profile.PLCs.Count; i++)
             {
                 var plcConfig = profile.PLCs[i];
@@ -70,6 +83,23 @@ namespace HMI_TemperatureControl
         private async void OnProfilesClicked(object sender, EventArgs e)
         {
             await Shell.Current.GoToAsync("//ProfilePage");
+        }
+
+        // 🔧 Odstránenie konkrétnej veličiny z PLC + uloženie profilu
+        private void OnRemoveVariableClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCVariable variable)
+            {
+                foreach (var plc in ProfileManager.Profiles.SelectMany(p => p.PLCs))
+                {
+                    if (plc.Variables.Contains(variable))
+                    {
+                        plc.Variables.Remove(variable);
+                        break;
+                    }
+                }
+                ProfileManager.SaveProfiles();
+            }
         }
     }
 }

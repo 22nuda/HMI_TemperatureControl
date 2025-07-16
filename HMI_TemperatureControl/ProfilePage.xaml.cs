@@ -222,5 +222,23 @@ namespace HMI_TemperatureControl
             }
         }
 
+        private void OnRemoveVariableClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCVariable variable)
+            {
+                foreach (var plc in selectedProfile?.PLCs ?? new())
+                {
+                    if (plc.Variables.Contains(variable))
+                    {
+                        plc.Variables.Remove(variable);
+                        break;
+                    }
+                }
+
+                ProfileManager.SaveProfiles();
+            }
+        }
+
+
     }
 }
