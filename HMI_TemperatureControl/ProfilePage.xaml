@@ -1,79 +1,70 @@
-<ContentPage x:Class="HMI_TemperatureControl.ProfilePage"
-             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:HMI_TemperatureControl"
-             Title="Správa profilov">
+             x:Class="HMI_TemperatureControl.ProfilePage"
+             Title="Profily">
 
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="20">
+        <VerticalStackLayout Padding="10" Spacing="10">
 
-            <!-- Zoznam profilov -->
+            <!-- Sekcia zoznamu profilov -->
             <CollectionView x:Name="ProfilesCollection"
                             ItemsSource="{Binding Profiles}"
                             SelectionMode="Single"
                             SelectionChanged="OnProfileSelected">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Frame BorderColor="LightGray" CornerRadius="5" Padding="10">
-                            <Label Text="{Binding Name}" FontSize="18" />
-                        </Frame>
+                        <Grid BackgroundColor="LightGray" Padding="10" Margin="5">
+                            <Label Text="{Binding Name}" FontAttributes="Bold" FontSize="18" TextColor="Black" />
+                        </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
 
-            <!-- Akčné tlačidlá k profilom -->
-            <HorizontalStackLayout Spacing="10">
-                <Button x:Name="AddButton" Text="Nový profil" Clicked="OnAddProfileClicked" />
+            <HorizontalStackLayout>
+                <Button x:Name="AddButton" Text="Pridať profil" Clicked="OnAddProfileClicked" />
                 <Button x:Name="EditButton" Text="Upraviť" Clicked="OnEditProfileClicked" IsEnabled="False" />
                 <Button x:Name="DeleteButton" Text="Zmazať" Clicked="OnDeleteProfileClicked" IsEnabled="False" />
                 <Button x:Name="LoadButton" Text="Načítať" Clicked="OnLoadProfileClicked" IsEnabled="False" />
             </HorizontalStackLayout>
 
-            <!-- Sekcia na úpravu profilov -->
-            <StackLayout x:Name="EditSection" IsVisible="False" Spacing="15">
+            <!-- Sekcia úprav profilu -->
+            <VerticalStackLayout x:Name="EditSection" IsVisible="False" Spacing="10">
                 <Entry Text="{Binding Name}" Placeholder="Názov profilu" />
 
-                <CollectionView ItemsSource="{Binding PLCs}" SelectionMode="None">
+                <Label Text="PLC zariadenia:" FontAttributes="Bold" />
+                <CollectionView ItemsSource="{Binding PLCs}">
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
-                            <Frame BorderColor="LightGray" CornerRadius="5" Padding="10">
-                                <VerticalStackLayout Spacing="5">
+                            <Frame BorderColor="LightGray" Padding="10">
+                                <VerticalStackLayout>
                                     <Entry Text="{Binding Name}" Placeholder="Názov PLC" />
                                     <Entry Text="{Binding IP}" Placeholder="IP adresa" />
                                     <Entry Text="{Binding Port}" Placeholder="Port" Keyboard="Numeric" />
-                                    <Entry Text="{Binding ID}" Placeholder="ID zariadenia" Keyboard="Numeric" />
+                                    <Entry Text="{Binding ID}" Placeholder="Modbus ID" Keyboard="Numeric" />
 
-                                    <!-- Sekcia pre veličiny -->
                                     <Label Text="Veličiny:" FontAttributes="Bold" />
-                                    <CollectionView ItemsSource="{Binding Variables}" SelectionMode="None">
+                                    <CollectionView ItemsSource="{Binding Variables}">
                                         <CollectionView.ItemTemplate>
                                             <DataTemplate>
-                                                <Frame BorderColor="DarkGray" Padding="10">
-                                                    <VerticalStackLayout Spacing="5">
+                                                <Frame BorderColor="LightGray" Padding="5">
+                                                    <VerticalStackLayout>
                                                         <Entry Text="{Binding Name}" Placeholder="Názov veličiny" />
-                                                        <Entry Text="{Binding ID}" Placeholder="ID veličiny" />
+                                                        <Entry Text="{Binding ID}" Placeholder="ID" />
                                                         <Entry Text="{Binding RegisterList}" Placeholder="Registre (napr. 0,1)" />
-                                                        <Entry Text="{Binding Unit}" Placeholder="Jednotka (napr. °C)" />
-                                                        <HorizontalStackLayout>
-                                                            <CheckBox IsChecked="{Binding IsWritable}" />
-                                                            <Label Text="Zapisovateľná" VerticalOptions="Center" />
-                                                        </HorizontalStackLayout>
-                                                        <HorizontalStackLayout>
-                                                            <CheckBox IsChecked="{Binding ShowInGraph}" />
-                                                            <Label Text="Zobraziť v grafe" VerticalOptions="Center" />
-                                                        </HorizontalStackLayout>
+                                                        <Entry Text="{Binding Unit}" Placeholder="Jednotka" />
+                                                        <Switch IsToggled="{Binding IsWritable}" />
+                                                        <Label Text="Zapisovateľná" FontSize="12" />
+                                                        <Switch IsToggled="{Binding ShowInGraph}" />
+                                                        <Label Text="Zobraziť v grafe" FontSize="12" />
                                                         <Button Text="Odstrániť veličinu" Clicked="OnRemoveVariableClicked" />
-
                                                     </VerticalStackLayout>
                                                 </Frame>
                                             </DataTemplate>
                                         </CollectionView.ItemTemplate>
                                     </CollectionView>
 
-                                    <!-- Tlačidlo na pridanie veličiny pre konkrétne PLC -->
                                     <Button Text="Pridať veličinu" Clicked="OnAddVariableClicked" />
-
-                                    <!-- Tlačidlo na odstránenie PLC -->
                                     <Button Text="Odstrániť PLC" Clicked="OnRemovePLCClicked" />
                                 </VerticalStackLayout>
                             </Frame>
@@ -81,14 +72,12 @@
                     </CollectionView.ItemTemplate>
                 </CollectionView>
 
-                <!-- Tlačidlo na pridanie PLC (mimo CollectionView) -->
                 <Button Text="Pridať PLC" Clicked="OnAddPLCClicked" />
-
-                <HorizontalStackLayout Spacing="10">
-                    <Button Text="Uložiť" Clicked="OnSaveProfileClicked" />
+                <HorizontalStackLayout>
+                    <Button Text="Uložiť profil" Clicked="OnSaveProfileClicked" />
                     <Button Text="Zrušiť" Clicked="OnCancelEditClicked" />
                 </HorizontalStackLayout>
-            </StackLayout>
+            </VerticalStackLayout>
 
         </VerticalStackLayout>
     </ScrollView>
