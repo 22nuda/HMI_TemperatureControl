@@ -53,10 +53,14 @@
                                                         <Entry Text="{Binding ID}" Placeholder="ID" />
                                                         <Entry Text="{Binding RegisterList}" Placeholder="Registre (napr. 0,1)" />
                                                         <Entry Text="{Binding Unit}" Placeholder="Jednotka" />
+                                                        <HorizontalStackLayout Spacing="10">
+                                                        <Switch IsToggled="{Binding ShowAsText}" />
+                                                        <Label Text="Zobraziť ako hodnotu" FontSize="12" />
                                                         <Switch IsToggled="{Binding IsWritable}" />
                                                         <Label Text="Zapisovateľná" FontSize="12" />
                                                         <Switch IsToggled="{Binding ShowInGraph}" />
                                                         <Label Text="Zobraziť v grafe" FontSize="12" />
+                                                        </HorizontalStackLayout>
                                                         <Button Text="Odstrániť veličinu" Clicked="OnRemoveVariableClicked" />
                                                     </VerticalStackLayout>
                                                 </Frame>

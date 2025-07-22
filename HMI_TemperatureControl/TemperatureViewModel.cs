@@ -81,21 +81,35 @@ namespace HMI_TemperatureControl
         public List<int> AvailableItemCounts { get; } = new() { 30, 50, 100, 200 };
 
         public ObservableCollection<WritableVariableWrapper> WritableVariableWrappers { get; } = new();
+        public ObservableCollection<string> TextValueItems { get; } = new();
 
         public Dictionary<string, ObservableCollection<ObservableValue>> SeriesMap { get; } = new();
         public Dictionary<string, List<float>> FullDataMap { get; } = new();
+        private Dictionary<string, string> LatestTextValues { get; } = new();
 
         public ISeries[] TemperatureSeries =>
-            SeriesMap.Select(kvp =>
-                new LineSeries<ObservableValue>
+            SeriesMap.Select((kvp, index) =>
+            {
+                var color = SeriesColors[index % SeriesColors.Length];
+                return new LineSeries<ObservableValue>
                 {
                     Values = kvp.Value,
                     Fill = null,
-                    GeometrySize = 4,
+                    GeometrySize = 6,
                     Name = kvp.Key,
                     LineSmoothness = 0,
-                    Stroke = new SolidColorPaint(SKColors.Yellow, 2)
-                }).ToArray();
+                    Stroke = new SolidColorPaint(color, 2),
+                    GeometryFill = new SolidColorPaint(color),
+                    GeometryStroke = new SolidColorPaint(color)
+                };
+            }).ToArray();
+
+        private static readonly SKColor[] SeriesColors = new[]
+        {
+            SKColors.Yellow, SKColors.Red, SKColors.Green,
+            SKColors.Cyan, SKColors.Magenta, SKColors.Orange,
+            SKColors.Blue, SKColors.Violet
+        };
 
         public Axis[] XAxes => new Axis[] { new Axis { LabelsRotation = 0, IsVisible = false } };
         public Axis[] YAxes => new Axis[]
@@ -110,12 +124,15 @@ namespace HMI_TemperatureControl
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
+        private List<PLCVariable> allVariables = new();
+
         public TemperatureViewModel(PLCConfig config, int index)
         {
             _modbusClient = new ModbusClient();
             _ipAddress = config.IP;
             _port = config.Port;
             _unitId = config.ID;
+            allVariables = config.Variables.ToList();
 
             Title = !string.IsNullOrEmpty(config.Name)
                 ? $"{config.Name} ({config.IP})"
@@ -143,6 +160,11 @@ namespace HMI_TemperatureControl
                     });
 
                     WritableVariableWrappers.Add(wrapper);
+                }
+
+                if (variable.ShowAsText)
+                {
+                    LatestTextValues[variable.Name] = "--";
                 }
             }
 
@@ -214,14 +236,27 @@ namespace HMI_TemperatureControl
                             if (FullDataMap[key].Count > 1000)
                                 FullDataMap[key].RemoveAt(0);
                         }
+
+                        if (LatestTextValues.ContainsKey(key))
+                        {
+                            LatestTextValues[key] = $"{key}: {value:0.00}";
+                        }
                     }
 
                     UpdateChartSeries();
+                    UpdateTextValues();
                     LastTimestamp = DateTime.Now.ToString("HH:mm:ss dd.MM.yyyy");
                 });
 
                 try { await Task.Delay(1000, token); } catch { break; }
             }
+        }
+
+        private void UpdateTextValues()
+        {
+            TextValueItems.Clear();
+            foreach (var pair in LatestTextValues)
+                TextValueItems.Add(pair.Value);
         }
 
         private void UpdateChartSeries()

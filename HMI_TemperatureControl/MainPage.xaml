@@ -42,7 +42,18 @@
                                                     XAxes="{Binding XAxes}"
                                                     YAxes="{Binding YAxes}"
                                                     HeightRequest="200"
-                                                    BackgroundColor="Transparent"/>
+                                                    BackgroundColor="Transparent"
+                                                    LegendPosition="Top"/>
+                                <VerticalStackLayout>
+                                    <CollectionView ItemsSource="{Binding TextValueItems}">
+                                        <CollectionView.ItemTemplate>
+                                            <DataTemplate>
+                                                <Label Text="{Binding}" TextColor="White"/>
+                                            </DataTemplate>
+                                        </CollectionView.ItemTemplate>
+                                    </CollectionView>
+                                </VerticalStackLayout>
+
 
                                 <!-- 🔢 Výber počtu bodov -->
                                 <HorizontalStackLayout Spacing="10">
