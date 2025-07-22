@@ -1,77 +1,81 @@
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
              xmlns:local="clr-namespace:HMI_TemperatureControl"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
              x:Class="HMI_TemperatureControl.MainPage"
-             Title="HMI Teplota">
+             x:Name="MainPageRef"
+             BackgroundColor="Black">
+
     <ScrollView>
-        <VerticalStackLayout Padding="10" Spacing="20">
-            <!-- Dynamically generate a section for each PLC in the current profile -->
-            <VerticalStackLayout BindableLayout.ItemsSource="{Binding PLCViewModels}" Spacing="30">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="local:TemperatureViewModel">
-                        <Frame BorderColor="#CCCCCC" CornerRadius="5" Padding="10">
-                            <VerticalStackLayout>
-                                <!-- PLC Title and connection status -->
-                                <Label Text="{Binding Title}" FontAttributes="Bold" FontSize="18" HorizontalOptions="Center" />
-                                <Label Text="Spojenie prerušené"
-                                       TextColor="Red" FontSize="14" FontAttributes="Bold" HorizontalOptions="Center"
-                                       IsVisible="{Binding IsConnectionDown}" />
+        <VerticalStackLayout Padding="10" Spacing="30">
+            <Button Text="Späť na profily" Clicked="OnProfilesClicked" />
 
-                                <!-- Current and Reference temperatures side by side -->
-                                <HorizontalStackLayout HorizontalOptions="Center" Spacing="40">
-                                    <VerticalStackLayout>
-                                        <Label Text="Aktuálna teplota:" FontAttributes="Bold" HorizontalOptions="Center" />
-                                        <Label Text="{Binding CurrentTemperature, StringFormat='{0:F1} °C'}"
-                                               FontSize="24" TextColor="Blue" HorizontalOptions="Center" />
-                                    </VerticalStackLayout>
-                                    <VerticalStackLayout>
-                                        <Label Text="Referenčná teplota:" FontAttributes="Bold" HorizontalOptions="Center"
-                                               IsVisible="{Binding HasReference}" />
-                                        <Label Text="{Binding ReferenceTemperature, StringFormat='{0:F1} °C'}"
-                                               FontSize="24" TextColor="Red" HorizontalOptions="Center"
-                                               IsVisible="{Binding HasReference}" />
-                                    </VerticalStackLayout>
-                                </HorizontalStackLayout>
+            <CollectionView ItemsSource="{Binding PLCViewModels}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Frame BorderColor="White" Padding="10" CornerRadius="10">
+                            <VerticalStackLayout Spacing="10">
+                                <!-- 🔹 Názov PLC -->
+                                <Label Text="{Binding Title}"
+                                       FontSize="18"
+                                       TextColor="White"
+                                       FontAttributes="Bold"/>
 
-                                <!-- Reference input and send button -->
-                                <Entry Placeholder="Zadaj novú referenciu"
-                                       Text="{Binding NewReferenceValue}"
-                                       Keyboard="Numeric"
-                                       IsVisible="{Binding HasReference}" />
-                                <Button Text="Odoslať referenciu"
-                                        Command="{Binding WriteReferenceCommand}"
-                                        IsVisible="{Binding HasReference}" />
+                                <!-- 🔴 Indikácia výpadku spojenia -->
+                                <Label Text="Spojenie s PLC je prerušené"
+                                       IsVisible="{Binding IsConnectionDown}"
+                                       TextColor="Red"
+                                       FontAttributes="Bold"
+                                       FontSize="14"/>
 
-                                <!-- Graph point count selector -->
-                                <Picker Title="Počet bodov v grafe"
-                                        ItemsSource="{Binding AvailableItemCounts}"
-                                        SelectedItem="{Binding DisplayedItemCount, Mode=TwoWay}" />
+                                <!-- 🕒 Timestamp -->
+                                <Label Text="{Binding LastTimestamp}"
+                                       TextColor="LightGray"
+                                       FontSize="12"
+                                       HorizontalOptions="End" />
 
-                                <!-- Line chart for temperature vs reference -->
+                                <!-- 📈 Graf -->
                                 <lvc:CartesianChart Series="{Binding TemperatureSeries}"
                                                     XAxes="{Binding XAxes}"
                                                     YAxes="{Binding YAxes}"
-                                                    HeightRequest="300"
-                                                    LegendPosition="Top"
-                                                    Margin="0,20,0,0" />
+                                                    HeightRequest="200"
+                                                    BackgroundColor="Transparent"/>
 
-                                <!-- Timestamp of last read -->
-                                <Label Text="{Binding LastTimestamp}"
-                                       HorizontalOptions="Center"
-                                       FontSize="14"
-                                       TextColor="Gray"
-                                       Margin="0,5,0,0" />
+                                <!-- 🔢 Výber počtu bodov -->
+                                <HorizontalStackLayout Spacing="10">
+                                    <Label Text="Počet bodov:" TextColor="White" VerticalOptions="Center"/>
+                                    <Picker ItemsSource="{Binding AvailableItemCounts}"
+                                            SelectedItem="{Binding DisplayedItemCount}"
+                                            WidthRequest="100"/>
+                                </HorizontalStackLayout>
+
+                                <!-- 🟣 Zápis viacerých premenných -->
+                                <CollectionView ItemsSource="{Binding WritableVariableWrappers}">
+                                    <CollectionView.ItemTemplate>
+                                        <DataTemplate>
+                                            <HorizontalStackLayout Spacing="10" Padding="5">
+                                                <Label Text="{Binding Variable.Name}" WidthRequest="100"
+                                                       VerticalOptions="Center"
+                                                       TextColor="White"/>
+                                                <Entry Text="{Binding Value}"
+                                                       Placeholder="Zadaj hodnotu"
+                                                       WidthRequest="100"
+                                                       Keyboard="Numeric"
+                                                       BackgroundColor="White"
+                                                       TextColor="Black"/>
+                                                <Button Text="Odoslať"
+                                                        Command="{Binding WriteCommand}" />
+                                            </HorizontalStackLayout>
+                                        </DataTemplate>
+                                    </CollectionView.ItemTemplate>
+                                </CollectionView>
+
                             </VerticalStackLayout>
                         </Frame>
                     </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
         </VerticalStackLayout>
     </ScrollView>
-
-    <!-- Toolbar button to open Profile management page -->
-    <ContentPage.ToolbarItems>
-        <ToolbarItem Text="Profily" Order="Primary" Priority="0" Clicked="OnProfilesClicked" />
-    </ContentPage.ToolbarItems>
 </ContentPage>

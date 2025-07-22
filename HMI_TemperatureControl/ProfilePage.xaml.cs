@@ -1,4 +1,4 @@
-using Microsoft.Maui.Controls;
+Ôªøusing Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using System;
 using System.Collections.ObjectModel;
@@ -46,7 +46,7 @@ namespace HMI_TemperatureControl
 
         private void OnAddProfileClicked(object sender, EventArgs e)
         {
-            var newProfile = new Profile { Name = "Nov˝ profil" };
+            var newProfile = new Profile { Name = "Nov√Ω profil" };
             newProfile.PLCs.Add(new PLCConfig { Port = 502, ID = 1 });
             selectedProfile = null;
             StartEditingProfile(newProfile);
@@ -116,11 +116,13 @@ namespace HMI_TemperatureControl
         private async void OnSaveProfileClicked(object sender, EventArgs e)
         {
             if (currentEditingProfile == null) return;
+
             foreach (var plc in currentEditingProfile.PLCs)
             {
                 foreach (var variable in plc.Variables)
                 {
                     variable.Registers.Clear();
+
                     if (!string.IsNullOrWhiteSpace(variable.RegisterList))
                     {
                         var parts = variable.RegisterList.Split(',', ';', ' ');
@@ -130,8 +132,15 @@ namespace HMI_TemperatureControl
                                 variable.Registers.Add(addr);
                         }
                     }
+
+                    // üëâ Automatick√© doplnenie ID, ak ch√Ωba
+                    if (string.IsNullOrWhiteSpace(variable.ID))
+                    {
+                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    }
                 }
             }
+
             if (selectedProfile == null)
             {
                 ProfileManager.Profiles.Add(currentEditingProfile);
@@ -144,12 +153,14 @@ namespace HMI_TemperatureControl
                     ProfileManager.Profiles[index] = currentEditingProfile;
                 else
                     ProfileManager.Profiles.Add(currentEditingProfile);
+
                 int uiIndex = Profiles.IndexOf(selectedProfile);
                 if (uiIndex >= 0)
                     Profiles[uiIndex] = currentEditingProfile;
                 else
                     Profiles.Add(currentEditingProfile);
             }
+
             ProfileManager.SaveProfiles();
             EndEditing();
         }
@@ -178,9 +189,9 @@ namespace HMI_TemperatureControl
         private async void OnDeleteProfileClicked(object sender, EventArgs e)
         {
             if (selectedProfile == null) return;
-            bool confirm = await DisplayAlert("Potvrdiù zmazanie",
-                                             $"Naozaj si prajete zmazaù profil '{selectedProfile.Name}'?",
-                                             "¡no", "Nie");
+            bool confirm = await DisplayAlert("Potvrdi≈• zmazanie",
+                                             $"Naozaj si prajete zmaza≈• profil '{selectedProfile.Name}'?",
+                                             "√Åno", "Nie");
             if (!confirm) return;
 
             string profileNameToDelete = selectedProfile?.Name ?? string.Empty;
@@ -193,9 +204,9 @@ namespace HMI_TemperatureControl
             {
                 Preferences.Default.Remove("LastProfileName");
             }
+
             selectedProfile = null;
             ProfileManager.SaveProfiles();
-
         }
 
         private async void OnLoadProfileClicked(object sender, EventArgs e)
@@ -204,7 +215,6 @@ namespace HMI_TemperatureControl
             Preferences.Default.Set("LastProfileName", selectedProfile.Name);
             await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(selectedProfile.Name)}");
         }
-
 
         private void OnAddVariableClicked(object sender, EventArgs e)
         {
@@ -215,7 +225,7 @@ namespace HMI_TemperatureControl
                     Name = string.Empty,
                     ID = string.Empty,
                     RegisterList = string.Empty,
-                    Unit = "∞C",
+                    Unit = "¬∞C",
                     IsWritable = false,
                     ShowInGraph = false
                 });
@@ -238,7 +248,5 @@ namespace HMI_TemperatureControl
                 ProfileManager.SaveProfiles();
             }
         }
-
-
     }
 }

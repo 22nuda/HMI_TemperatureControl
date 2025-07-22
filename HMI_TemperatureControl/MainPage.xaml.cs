@@ -45,28 +45,30 @@ namespace HMI_TemperatureControl
                 return;
             }
 
-            // 🔧 Oprava: prevedieme RegisterList na Registers hneď po načítaní
+            // 🔧 Spracovanie každej veličiny: registre + ID
             foreach (var plc in profile.PLCs)
             {
                 foreach (var variable in plc.Variables)
                 {
+                    // Registre
                     variable.Registers = variable.RegisterList
                         .Split(',', StringSplitOptions.RemoveEmptyEntries)
                         .Select(s => ushort.TryParse(s.Trim(), out var val) ? val : (ushort)0)
                         .ToList();
+
+                    // Ak ID nie je vyplnené, vygeneruj ho
+                    if (string.IsNullOrWhiteSpace(variable.ID))
+                    {
+                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    }
                 }
             }
 
+            // Vytvorenie ViewModelov
             for (int i = 0; i < profile.PLCs.Count; i++)
             {
                 var plcConfig = profile.PLCs[i];
                 var vm = new TemperatureViewModel(plcConfig, i);
-                vm.ReferenceWritten += async (s, e) =>
-                {
-                    await DisplayAlert("Referenčná teplota",
-                                       $"Referenčná hodnota {e.Value:0.0} °C pre {vm.Title} bola úspešne zapísaná.",
-                                       "OK");
-                };
                 PLCViewModels.Add(vm);
             }
         }
@@ -85,7 +87,6 @@ namespace HMI_TemperatureControl
             await Shell.Current.GoToAsync("//ProfilePage");
         }
 
-        // 🔧 Odstránenie konkrétnej veličiny z PLC + uloženie profilu
         private void OnRemoveVariableClicked(object sender, EventArgs e)
         {
             if (sender is Button btn && btn.BindingContext is PLCVariable variable)
