@@ -141,9 +141,9 @@ namespace HMI_TemperatureControl
     {
         Name = "°C",
         LabelsPaint = new SolidColorPaint(SKColors.White),
-        NamePaint = new SolidColorPaint(SKColors.White)
-        // MinLimit = 0,
-        // MaxLimit = 40
+        NamePaint = new SolidColorPaint(SKColors.White),
+         MinLimit = 0,
+         MaxLimit = 40
     }
 };
 
