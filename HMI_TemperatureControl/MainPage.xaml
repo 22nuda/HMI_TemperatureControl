@@ -7,6 +7,8 @@
              x:Name="MainPageRef"
              BackgroundColor="Black">
 
+    
+    
     <ScrollView>
         <VerticalStackLayout Padding="10" Spacing="30">
             <Button Text="Späť na profily" Clicked="OnProfilesClicked" />
