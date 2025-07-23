@@ -111,6 +111,7 @@
                                 </VerticalStackLayout>
                             </Frame>
 
+                            
                             <!-- 🔳 Medzera medzi PLC -->
                             <BoxView HeightRequest="20" Color="Transparent"/>
 
