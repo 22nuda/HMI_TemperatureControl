@@ -252,6 +252,7 @@ namespace HMI_TemperatureControl
                             }
                         }
 
+
                         UpdateChartSeries(graph);
                         UpdateTextValues(graph);
                     }
