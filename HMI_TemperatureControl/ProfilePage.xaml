@@ -13,6 +13,7 @@
 
     <ScrollView>
         <VerticalStackLayout Padding="10" Spacing="20">
+
             <!-- Zoznam profilov -->
             <CollectionView x:Name="ProfilesCollection" ItemsSource="{Binding Profiles}" SelectionMode="Single" SelectionChanged="OnProfileSelected">
                 <CollectionView.ItemTemplate>
@@ -41,6 +42,7 @@
                         <DataTemplate>
                             <Frame x:Name="plcFrame" BorderColor="Gray" BackgroundColor="#2A2A2A" Padding="10">
                                 <VerticalStackLayout Spacing="10">
+
                                     <Label Text="PLC konfigurácia" TextColor="White" FontAttributes="Bold" />
                                     <Entry Text="{Binding Name}" Placeholder="Názov PLC" TextColor="Black" BackgroundColor="White" />
                                     <Entry Text="{Binding IP}" Placeholder="IP adresa" TextColor="Black" BackgroundColor="White" />
@@ -58,7 +60,7 @@
                                                     <Entry Text="{Binding Unit}" Placeholder="Jednotka" TextColor="Black" BackgroundColor="White" />
                                                     <HorizontalStackLayout Spacing="10">
                                                         <CheckBox IsChecked="{Binding IsWritable}" />
-                                                        <Label Text="Zapisovateľá" TextColor="White" />
+                                                        <Label Text="Zapisovateľná" TextColor="White" />
                                                         <CheckBox IsChecked="{Binding ShowInGraph}" />
                                                         <Label Text="Zobraziť v grafe" TextColor="White" />
                                                         <CheckBox IsChecked="{Binding ShowAsText}" />
@@ -86,9 +88,7 @@
                                                             <CollectionView.ItemTemplate>
                                                                 <DataTemplate>
                                                                     <HorizontalStackLayout>
-                                                                        <CheckBox
-                                                                            IsChecked="{Binding IsInGraph}"
-                                                                            CheckedChanged="OnGraphVariableCheckedChanged" />
+                                                                        <CheckBox IsChecked="{Binding IsInGraph, Mode=TwoWay}" />
                                                                         <Label Text="{Binding Name}" TextColor="White" />
                                                                     </HorizontalStackLayout>
                                                                 </DataTemplate>
@@ -101,6 +101,7 @@
                                             </DataTemplate>
                                         </CollectionView.ItemTemplate>
                                     </CollectionView>
+
                                 </VerticalStackLayout>
                             </Frame>
                         </DataTemplate>

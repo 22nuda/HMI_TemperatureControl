@@ -90,7 +90,6 @@ namespace HMI_TemperatureControl
                     plcCopy.GraphGroups.Add(groupCopy);
                 }
 
-                // ➕ Nastav IsInGraph pre každú veličinu podľa toho, v ktorých grafoch sa nachádza
                 foreach (var variable in plcCopy.Variables)
                 {
                     variable.IsInGraph = plcCopy.GraphGroups.Any(g => g.VariableIDs.Contains(variable.ID));
@@ -174,7 +173,13 @@ namespace HMI_TemperatureControl
                     Name = $"Graf {plc.GraphGroups.Count + 1}",
                     VariableIDs = new List<string>()
                 };
+
                 plc.GraphGroups.Add(newGraph);
+
+                foreach (var variable in plc.Variables)
+                {
+                    variable.IsInGraph = false;
+                }
             }
         }
 
@@ -191,49 +196,6 @@ namespace HMI_TemperatureControl
                     }
                 }
             }
-        }
-
-        private void OnGraphVariableCheckedChanged(object sender, CheckedChangedEventArgs e)
-        {
-            if (sender is not CheckBox checkbox)
-                return;
-
-            if (checkbox.BindingContext is not PLCVariable variable)
-                return;
-
-            if (!TryFindGraphGroup(checkbox, out var graphGroup))
-                return;
-
-            variable.IsInGraph = e.Value;
-
-            if (e.Value)
-            {
-                if (!graphGroup.VariableIDs.Contains(variable.ID))
-                    graphGroup.VariableIDs.Add(variable.ID);
-            }
-            else
-            {
-                if (graphGroup.VariableIDs.Contains(variable.ID))
-                    graphGroup.VariableIDs.Remove(variable.ID);
-            }
-        }
-
-        private bool TryFindGraphGroup(Element element, out PLCGraphGroup? graphGroup)
-        {
-            graphGroup = null;
-            var parent = element.Parent;
-
-            while (parent != null)
-            {
-                if (parent is VisualElement ve && ve.BindingContext is PLCGraphGroup g)
-                {
-                    graphGroup = g;
-                    return true;
-                }
-                parent = parent.Parent;
-            }
-
-            return false;
         }
 
         private async void OnSaveProfileClicked(object sender, EventArgs e)
@@ -259,6 +221,16 @@ namespace HMI_TemperatureControl
                     if (string.IsNullOrWhiteSpace(variable.ID))
                     {
                         variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    }
+                }
+
+                foreach (var graph in plc.GraphGroups)
+                {
+                    graph.VariableIDs.Clear();
+                    foreach (var variable in plc.Variables)
+                    {
+                        if (variable.IsInGraph)
+                            graph.VariableIDs.Add(variable.ID);
                     }
                 }
             }
