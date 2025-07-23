@@ -15,6 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
+
 namespace HMI_TemperatureControl
 {
     public class WritableVariableWrapper
