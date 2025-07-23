@@ -16,7 +16,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
-// ... (using directívy ostávajú nezmenené)
+// ... using directívy ostávajú nezmenené
 
 namespace HMI_TemperatureControl
 {
@@ -29,7 +29,7 @@ namespace HMI_TemperatureControl
 
     public class GraphViewModel
     {
-        public TemperatureViewModel Parent { get; set; } // 🔧 pridané
+        public TemperatureViewModel Parent { get; set; }
 
         public string Title { get; set; } = string.Empty;
         public Dictionary<string, ObservableCollection<ObservableValue>> SeriesMap { get; set; } = new();
@@ -40,8 +40,9 @@ namespace HMI_TemperatureControl
         public ISeries[] TemperatureSeries =>
             SeriesMap.Select((kvp, index) =>
             {
-                var color = TemperatureViewModel.SeriesColors[index % TemperatureViewModel.SeriesColors.Length];
-                var name = Parent.AllVariables.FirstOrDefault(v => v.ID == kvp.Key)?.Name ?? kvp.Key; // 🔧 upravené
+                var colorIndex = Math.Abs(kvp.Key.GetHashCode()) % TemperatureViewModel.SeriesColors.Length;
+                var color = TemperatureViewModel.SeriesColors[colorIndex];
+                var name = Parent.AllVariables.FirstOrDefault(v => v.ID == kvp.Key)?.Name ?? kvp.Key;
                 return new LineSeries<ObservableValue>
                 {
                     Values = kvp.Value,
@@ -79,7 +80,7 @@ namespace HMI_TemperatureControl
         private string _lastTimestamp = string.Empty;
         private int _displayedItemCount = 60;
 
-        public List<PLCVariable> AllVariables { get; private set; } = new(); // 🔧 už nie static
+        public List<PLCVariable> AllVariables { get; private set; } = new();
 
         public string Title { get; private set; } = string.Empty;
         public ObservableCollection<GraphViewModel> Graphs { get; } = new();
@@ -143,7 +144,7 @@ namespace HMI_TemperatureControl
             _ipAddress = config.IP;
             _port = config.Port;
             _unitId = config.ID;
-            AllVariables = config.Variables.ToList(); // 🔧 teraz per inštancia
+            AllVariables = config.Variables.ToList();
 
             Title = !string.IsNullOrEmpty(config.Name)
                 ? $"{config.Name} ({config.IP})"
@@ -166,7 +167,7 @@ namespace HMI_TemperatureControl
                 var graph = new GraphViewModel
                 {
                     Title = group.Name,
-                    Parent = this // 🔧 premenlivý kontext
+                    Parent = this
                 };
 
                 foreach (var varId in group.VariableIDs)
@@ -290,7 +291,6 @@ namespace HMI_TemperatureControl
             }
         }
 
-
         private async Task WriteVariableAsync(WritableVariableWrapper wrapper)
         {
             if (wrapper.Variable.Registers.Count < 2 || !_modbusClient.IsConnected)
@@ -320,4 +320,3 @@ namespace HMI_TemperatureControl
         }
     }
 }
-

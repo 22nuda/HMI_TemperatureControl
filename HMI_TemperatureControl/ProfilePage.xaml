@@ -102,6 +102,9 @@
                                         </CollectionView.ItemTemplate>
                                     </CollectionView>
 
+                                    <!-- ✅ Tlačidlo na zmazanie PLC -->
+                                    <Button Text="Zmazať PLC" Clicked="OnRemovePLCClicked" BackgroundColor="MediumVioletRed" TextColor="White" />
+
                                 </VerticalStackLayout>
                             </Frame>
                         </DataTemplate>
