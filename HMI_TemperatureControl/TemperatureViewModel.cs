@@ -290,6 +290,7 @@ namespace HMI_TemperatureControl
             }
         }
 
+
         private async Task WriteVariableAsync(WritableVariableWrapper wrapper)
         {
             if (wrapper.Variable.Registers.Count < 2 || !_modbusClient.IsConnected)
