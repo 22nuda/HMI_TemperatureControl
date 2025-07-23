@@ -7,88 +7,118 @@
              x:Name="MainPageRef"
              BackgroundColor="Black">
 
-    
-    
     <ScrollView>
         <VerticalStackLayout Padding="10" Spacing="30">
+
+            <!-- 🔘 Späť na profily -->
             <Button Text="Späť na profily" Clicked="OnProfilesClicked" />
 
+            <!-- 🔁 PLC ViewModely -->
             <CollectionView ItemsSource="{Binding PLCViewModels}">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Frame BorderColor="White" Padding="10" CornerRadius="10">
-                            <VerticalStackLayout Spacing="10">
-                                <!-- 🔹 Názov PLC -->
-                                <Label Text="{Binding Title}"
-                                       FontSize="18"
-                                       TextColor="White"
-                                       FontAttributes="Bold"/>
+                        <VerticalStackLayout>
 
-                                <!-- 🔴 Indikácia výpadku spojenia -->
-                                <Label Text="Spojenie s PLC je prerušené"
-                                       IsVisible="{Binding IsConnectionDown}"
-                                       TextColor="Red"
-                                       FontAttributes="Bold"
-                                       FontSize="14"/>
+                            <Frame BorderColor="White" Padding="10" CornerRadius="10">
+                                <VerticalStackLayout Spacing="10">
 
-                                <!-- 🕒 Timestamp -->
-                                <Label Text="{Binding LastTimestamp}"
-                                       TextColor="LightGray"
-                                       FontSize="12"
-                                       HorizontalOptions="End" />
+                                    <!-- 🔹 Názov PLC -->
+                                    <Label Text="{Binding Title}"
+                                           FontSize="18"
+                                           TextColor="White"
+                                           FontAttributes="Bold"/>
 
-                                <!-- 📈 Graf -->
-                                <lvc:CartesianChart Series="{Binding TemperatureSeries}"
-                                                    XAxes="{Binding XAxes}"
-                                                    YAxes="{Binding YAxes}"
-                                                    HeightRequest="200"
-                                                    BackgroundColor="Transparent"
-                                                    LegendPosition="Top"/>
-                                <VerticalStackLayout>
-                                    <CollectionView ItemsSource="{Binding TextValueItems}">
+                                    <!-- 🔴 Indikácia výpadku spojenia -->
+                                    <Label Text="Spojenie s PLC je prerušené"
+                                           IsVisible="{Binding IsConnectionDown}"
+                                           TextColor="Red"
+                                           FontAttributes="Bold"
+                                           FontSize="14"/>
+
+                                    <!-- 🕒 Timestamp -->
+                                    <Label Text="{Binding LastTimestamp}"
+                                           TextColor="LightGray"
+                                           FontSize="12"
+                                           HorizontalOptions="End" />
+
+                                    <!-- 🔁 Viacero grafov -->
+                                    <CollectionView ItemsSource="{Binding Graphs}">
                                         <CollectionView.ItemTemplate>
                                             <DataTemplate>
-                                                <Label Text="{Binding}" TextColor="White"/>
+                                                <VerticalStackLayout>
+                                                    <Frame BorderColor="Gray" Padding="10" CornerRadius="8" BackgroundColor="#1E1E1E">
+                                                        <VerticalStackLayout Spacing="10">
+
+                                                            <!-- 🔸 Názov grafu -->
+                                                            <Label Text="{Binding Title}" FontSize="16" TextColor="White" FontAttributes="Bold" />
+
+                                                            <!-- 📈 Graf -->
+                                                            <lvc:CartesianChart Series="{Binding TemperatureSeries}"
+                                                                                XAxes="{Binding XAxes}"
+                                                                                YAxes="{Binding YAxes}"
+                                                                                HeightRequest="200"
+                                                                                BackgroundColor="Transparent"
+                                                                                LegendPosition="Top"/>
+
+                                                            <!-- 📃 Textové hodnoty -->
+                                                            <CollectionView ItemsSource="{Binding TextValueItems}">
+                                                                <CollectionView.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Label Text="{Binding}" TextColor="White"/>
+                                                                    </DataTemplate>
+                                                                </CollectionView.ItemTemplate>
+                                                            </CollectionView>
+
+                                                        </VerticalStackLayout>
+                                                    </Frame>
+
+                                                    <!-- 🔲 Medzera medzi grafmi -->
+                                                    <BoxView HeightRequest="10" Color="Transparent"/>
+                                                </VerticalStackLayout>
                                             </DataTemplate>
                                         </CollectionView.ItemTemplate>
                                     </CollectionView>
+
+                                    <!-- 🔢 Výber počtu bodov -->
+                                    <HorizontalStackLayout Spacing="10">
+                                        <Label Text="Počet bodov:" TextColor="White" VerticalOptions="Center"/>
+                                        <Picker ItemsSource="{Binding AvailableItemCounts}"
+                                                SelectedItem="{Binding DisplayedItemCount}"
+                                                WidthRequest="100"/>
+                                    </HorizontalStackLayout>
+
+                                    <!-- 🟣 Zápis viacerých premenných -->
+                                    <CollectionView ItemsSource="{Binding WritableVariableWrappers}">
+                                        <CollectionView.ItemTemplate>
+                                            <DataTemplate>
+                                                <HorizontalStackLayout Spacing="10" Padding="5">
+                                                    <Label Text="{Binding Variable.Name}" WidthRequest="100"
+                                                           VerticalOptions="Center"
+                                                           TextColor="White"/>
+                                                    <Entry Text="{Binding Value}"
+                                                           Placeholder="Zadaj hodnotu"
+                                                           WidthRequest="100"
+                                                           Keyboard="Numeric"
+                                                           BackgroundColor="White"
+                                                           TextColor="Black"/>
+                                                    <Button Text="Odoslať"
+                                                            Command="{Binding WriteCommand}" />
+                                                </HorizontalStackLayout>
+                                            </DataTemplate>
+                                        </CollectionView.ItemTemplate>
+                                    </CollectionView>
+
                                 </VerticalStackLayout>
+                            </Frame>
 
+                            <!-- 🔳 Medzera medzi PLC -->
+                            <BoxView HeightRequest="20" Color="Transparent"/>
 
-                                <!-- 🔢 Výber počtu bodov -->
-                                <HorizontalStackLayout Spacing="10">
-                                    <Label Text="Počet bodov:" TextColor="White" VerticalOptions="Center"/>
-                                    <Picker ItemsSource="{Binding AvailableItemCounts}"
-                                            SelectedItem="{Binding DisplayedItemCount}"
-                                            WidthRequest="100"/>
-                                </HorizontalStackLayout>
-
-                                <!-- 🟣 Zápis viacerých premenných -->
-                                <CollectionView ItemsSource="{Binding WritableVariableWrappers}">
-                                    <CollectionView.ItemTemplate>
-                                        <DataTemplate>
-                                            <HorizontalStackLayout Spacing="10" Padding="5">
-                                                <Label Text="{Binding Variable.Name}" WidthRequest="100"
-                                                       VerticalOptions="Center"
-                                                       TextColor="White"/>
-                                                <Entry Text="{Binding Value}"
-                                                       Placeholder="Zadaj hodnotu"
-                                                       WidthRequest="100"
-                                                       Keyboard="Numeric"
-                                                       BackgroundColor="White"
-                                                       TextColor="Black"/>
-                                                <Button Text="Odoslať"
-                                                        Command="{Binding WriteCommand}" />
-                                            </HorizontalStackLayout>
-                                        </DataTemplate>
-                                    </CollectionView.ItemTemplate>
-                                </CollectionView>
-
-                            </VerticalStackLayout>
-                        </Frame>
+                        </VerticalStackLayout>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
+
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

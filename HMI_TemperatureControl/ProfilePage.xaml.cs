@@ -3,6 +3,7 @@ using Microsoft.Maui.Storage;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Collections.Generic;
 
 namespace HMI_TemperatureControl
 {
@@ -35,10 +36,7 @@ namespace HMI_TemperatureControl
 
         private void OnProfileSelected(object sender, SelectionChangedEventArgs e)
         {
-            if (e.CurrentSelection.Count > 0)
-                selectedProfile = e.CurrentSelection[0] as Profile;
-            else
-                selectedProfile = null;
+            selectedProfile = e.CurrentSelection.FirstOrDefault() as Profile;
             EditButton.IsEnabled = selectedProfile != null;
             DeleteButton.IsEnabled = selectedProfile != null;
             LoadButton.IsEnabled = selectedProfile != null;
@@ -55,6 +53,7 @@ namespace HMI_TemperatureControl
         private void OnEditProfileClicked(object sender, EventArgs e)
         {
             if (selectedProfile == null) return;
+
             var profileCopy = new Profile { Name = selectedProfile.Name };
             foreach (var plc in selectedProfile.PLCs)
             {
@@ -65,6 +64,7 @@ namespace HMI_TemperatureControl
                     Port = plc.Port,
                     ID = plc.ID
                 };
+
                 foreach (var variable in plc.Variables)
                 {
                     var varCopy = new PLCVariable
@@ -74,12 +74,31 @@ namespace HMI_TemperatureControl
                         RegisterList = variable.RegisterList,
                         Unit = variable.Unit,
                         IsWritable = variable.IsWritable,
-                        ShowInGraph = variable.ShowInGraph
+                        ShowInGraph = variable.ShowInGraph,
+                        ShowAsText = variable.ShowAsText
                     };
                     plcCopy.Variables.Add(varCopy);
                 }
+
+                foreach (var group in plc.GraphGroups)
+                {
+                    var groupCopy = new PLCGraphGroup
+                    {
+                        Name = group.Name,
+                        VariableIDs = new List<string>(group.VariableIDs)
+                    };
+                    plcCopy.GraphGroups.Add(groupCopy);
+                }
+
+                // ➕ Nastav IsInGraph pre každú veličinu podľa toho, v ktorých grafoch sa nachádza
+                foreach (var variable in plcCopy.Variables)
+                {
+                    variable.IsInGraph = plcCopy.GraphGroups.Any(g => g.VariableIDs.Contains(variable.ID));
+                }
+
                 profileCopy.PLCs.Add(plcCopy);
             }
+
             StartEditingProfile(profileCopy);
         }
 
@@ -87,6 +106,7 @@ namespace HMI_TemperatureControl
         {
             currentEditingProfile = profile;
             EditSection.BindingContext = currentEditingProfile;
+
             ProfilesCollection.IsVisible = false;
             AddButton.IsVisible = false;
             EditButton.IsVisible = false;
@@ -97,20 +117,123 @@ namespace HMI_TemperatureControl
 
         private void OnAddPLCClicked(object sender, EventArgs e)
         {
-            if (currentEditingProfile == null) return;
-            currentEditingProfile.PLCs.Add(new PLCConfig { Port = 502, ID = 1 });
+            currentEditingProfile?.PLCs.Add(new PLCConfig { Port = 502, ID = 1 });
         }
 
         private void OnRemovePLCClicked(object sender, EventArgs e)
         {
-            if (currentEditingProfile == null) return;
             if (sender is Button btn && btn.BindingContext is PLCConfig plc)
             {
-                if (currentEditingProfile.PLCs.Contains(plc) && currentEditingProfile.PLCs.Count > 1)
+                currentEditingProfile?.PLCs.Remove(plc);
+            }
+        }
+
+        private void OnAddVariableClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCConfig plc)
+            {
+                plc.Variables.Add(new PLCVariable
                 {
-                    currentEditingProfile.PLCs.Remove(plc);
+                    Name = string.Empty,
+                    ID = string.Empty,
+                    RegisterList = string.Empty,
+                    Unit = "°C",
+                    IsWritable = false,
+                    ShowInGraph = false,
+                    ShowAsText = false
+                });
+            }
+        }
+
+        private void OnRemoveVariableClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCVariable variable)
+            {
+                foreach (var plc in selectedProfile?.PLCs ?? new())
+                {
+                    if (plc.Variables.Contains(variable))
+                    {
+                        plc.Variables.Remove(variable);
+                        break;
+                    }
+                }
+                if (currentEditingProfile?.PLCs.Any(p => p.Variables.Contains(variable)) == true)
+                {
+                    currentEditingProfile.PLCs.First(p => p.Variables.Contains(variable)).Variables.Remove(variable);
+                }
+                ProfileManager.SaveProfiles();
+            }
+        }
+
+        private void OnAddGraphClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCConfig plc)
+            {
+                var newGraph = new PLCGraphGroup
+                {
+                    Name = $"Graf {plc.GraphGroups.Count + 1}",
+                    VariableIDs = new List<string>()
+                };
+                plc.GraphGroups.Add(newGraph);
+            }
+        }
+
+        private void OnRemoveGraphClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCGraphGroup graphToRemove)
+            {
+                foreach (var plc in currentEditingProfile?.PLCs ?? new())
+                {
+                    if (plc.GraphGroups.Contains(graphToRemove))
+                    {
+                        plc.GraphGroups.Remove(graphToRemove);
+                        break;
+                    }
                 }
             }
+        }
+
+        private void OnGraphVariableCheckedChanged(object sender, CheckedChangedEventArgs e)
+        {
+            if (sender is not CheckBox checkbox)
+                return;
+
+            if (checkbox.BindingContext is not PLCVariable variable)
+                return;
+
+            if (!TryFindGraphGroup(checkbox, out var graphGroup))
+                return;
+
+            variable.IsInGraph = e.Value;
+
+            if (e.Value)
+            {
+                if (!graphGroup.VariableIDs.Contains(variable.ID))
+                    graphGroup.VariableIDs.Add(variable.ID);
+            }
+            else
+            {
+                if (graphGroup.VariableIDs.Contains(variable.ID))
+                    graphGroup.VariableIDs.Remove(variable.ID);
+            }
+        }
+
+        private bool TryFindGraphGroup(Element element, out PLCGraphGroup? graphGroup)
+        {
+            graphGroup = null;
+            var parent = element.Parent;
+
+            while (parent != null)
+            {
+                if (parent is VisualElement ve && ve.BindingContext is PLCGraphGroup g)
+                {
+                    graphGroup = g;
+                    return true;
+                }
+                parent = parent.Parent;
+            }
+
+            return false;
         }
 
         private async void OnSaveProfileClicked(object sender, EventArgs e)
@@ -133,7 +256,6 @@ namespace HMI_TemperatureControl
                         }
                     }
 
-                    // 👉 Automatické doplnenie ID, ak chýba
                     if (string.IsNullOrWhiteSpace(variable.ID))
                     {
                         variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
@@ -151,14 +273,10 @@ namespace HMI_TemperatureControl
                 int index = ProfileManager.Profiles.IndexOf(selectedProfile);
                 if (index >= 0)
                     ProfileManager.Profiles[index] = currentEditingProfile;
-                else
-                    ProfileManager.Profiles.Add(currentEditingProfile);
 
                 int uiIndex = Profiles.IndexOf(selectedProfile);
                 if (uiIndex >= 0)
                     Profiles[uiIndex] = currentEditingProfile;
-                else
-                    Profiles.Add(currentEditingProfile);
             }
 
             ProfileManager.SaveProfiles();
@@ -189,23 +307,15 @@ namespace HMI_TemperatureControl
         private async void OnDeleteProfileClicked(object sender, EventArgs e)
         {
             if (selectedProfile == null) return;
-            bool confirm = await DisplayAlert("Potvrdiť zmazanie",
-                                             $"Naozaj si prajete zmazať profil '{selectedProfile.Name}'?",
-                                             "Áno", "Nie");
+            bool confirm = await DisplayAlert("Zmazať profil",
+                                              $"Naozaj zmazať profil '{selectedProfile.Name}'?",
+                                              "Áno", "Nie");
             if (!confirm) return;
 
-            string profileNameToDelete = selectedProfile?.Name ?? string.Empty;
             ProfileManager.Profiles.Remove(selectedProfile);
-            if (Profiles.Contains(selectedProfile))
-                Profiles.Remove(selectedProfile);
-
-            string lastName = Preferences.Default.Get("LastProfileName", string.Empty);
-            if (profileNameToDelete == lastName)
-            {
-                Preferences.Default.Remove("LastProfileName");
-            }
-
+            Profiles.Remove(selectedProfile);
             selectedProfile = null;
+
             ProfileManager.SaveProfiles();
         }
 
@@ -214,39 +324,6 @@ namespace HMI_TemperatureControl
             if (selectedProfile == null) return;
             Preferences.Default.Set("LastProfileName", selectedProfile.Name);
             await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(selectedProfile.Name)}");
-        }
-
-        private void OnAddVariableClicked(object sender, EventArgs e)
-        {
-            if (sender is Button btn && btn.BindingContext is PLCConfig plc)
-            {
-                plc.Variables.Add(new PLCVariable
-                {
-                    Name = string.Empty,
-                    ID = string.Empty,
-                    RegisterList = string.Empty,
-                    Unit = "°C",
-                    IsWritable = false,
-                    ShowInGraph = false
-                });
-            }
-        }
-
-        private void OnRemoveVariableClicked(object sender, EventArgs e)
-        {
-            if (sender is Button btn && btn.BindingContext is PLCVariable variable)
-            {
-                foreach (var plc in selectedProfile?.PLCs ?? new())
-                {
-                    if (plc.Variables.Contains(variable))
-                    {
-                        plc.Variables.Remove(variable);
-                        break;
-                    }
-                }
-
-                ProfileManager.SaveProfiles();
-            }
         }
     }
 }

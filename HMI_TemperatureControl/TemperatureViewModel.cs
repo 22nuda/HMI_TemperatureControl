@@ -1,3 +1,4 @@
+// FINAL TemperatureViewModel.cs
 using CommunityToolkit.Maui.Alerts;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
@@ -15,8 +16,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
-
-
 namespace HMI_TemperatureControl
 {
     public class WritableVariableWrapper
@@ -24,6 +23,44 @@ namespace HMI_TemperatureControl
         public PLCVariable Variable { get; set; }
         public string Value { get; set; } = string.Empty;
         public ICommand WriteCommand { get; set; }
+    }
+
+    public class GraphViewModel
+    {
+        public string Title { get; set; } = string.Empty;
+        public Dictionary<string, ObservableCollection<ObservableValue>> SeriesMap { get; set; } = new();
+        public Dictionary<string, List<float>> FullDataMap { get; set; } = new();
+        public Dictionary<string, string> LatestTextValues { get; set; } = new();
+        public ObservableCollection<string> TextValueItems { get; set; } = new();
+
+        public ISeries[] TemperatureSeries =>
+            SeriesMap.Select((kvp, index) =>
+            {
+                var color = TemperatureViewModel.SeriesColors[index % TemperatureViewModel.SeriesColors.Length];
+                var name = TemperatureViewModel.AllVariables.FirstOrDefault(v => v.ID == kvp.Key)?.Name ?? kvp.Key;
+                return new LineSeries<ObservableValue>
+                {
+                    Values = kvp.Value,
+                    Fill = null,
+                    GeometrySize = 6,
+                    Name = name,
+                    LineSmoothness = 0,
+                    Stroke = new SolidColorPaint(color, 2),
+                    GeometryFill = new SolidColorPaint(color),
+                    GeometryStroke = new SolidColorPaint(color)
+                };
+            }).ToArray();
+
+        public Axis[] XAxes => new Axis[] { new Axis { LabelsRotation = 0, IsVisible = false } };
+        public Axis[] YAxes => new Axis[]
+        {
+            new Axis
+            {
+                Name = "°C",
+                LabelsPaint = new SolidColorPaint(SKColors.White),
+                NamePaint = new SolidColorPaint(SKColors.White)
+            }
+        };
     }
 
     public class TemperatureViewModel : INotifyPropertyChanged, IDisposable
@@ -38,7 +75,11 @@ namespace HMI_TemperatureControl
         private string _lastTimestamp = string.Empty;
         private int _displayedItemCount = 60;
 
+        public static List<PLCVariable> AllVariables { get; private set; } = new();
+
         public string Title { get; private set; } = string.Empty;
+        public ObservableCollection<GraphViewModel> Graphs { get; } = new();
+        public ObservableCollection<WritableVariableWrapper> WritableVariableWrappers { get; } = new();
 
         public bool IsConnectionDown
         {
@@ -75,58 +116,22 @@ namespace HMI_TemperatureControl
                 {
                     _displayedItemCount = value;
                     OnPropertyChanged(nameof(DisplayedItemCount));
-                    UpdateChartSeries();
+                    foreach (var graph in Graphs)
+                        UpdateChartSeries(graph);
                 }
             }
         }
 
         public List<int> AvailableItemCounts { get; } = new() { 30, 50, 100, 200 };
 
-        public ObservableCollection<WritableVariableWrapper> WritableVariableWrappers { get; } = new();
-        public ObservableCollection<string> TextValueItems { get; } = new();
-
-        public Dictionary<string, ObservableCollection<ObservableValue>> SeriesMap { get; } = new();
-        public Dictionary<string, List<float>> FullDataMap { get; } = new();
-        private Dictionary<string, string> LatestTextValues { get; } = new();
-
-        public ISeries[] TemperatureSeries =>
-            SeriesMap.Select((kvp, index) =>
-            {
-                var color = SeriesColors[index % SeriesColors.Length];
-                return new LineSeries<ObservableValue>
-                {
-                    Values = kvp.Value,
-                    Fill = null,
-                    GeometrySize = 6,
-                    Name = kvp.Key,
-                    LineSmoothness = 0,
-                    Stroke = new SolidColorPaint(color, 2),
-                    GeometryFill = new SolidColorPaint(color),
-                    GeometryStroke = new SolidColorPaint(color)
-                };
-            }).ToArray();
-
-        private static readonly SKColor[] SeriesColors = new[]
+        public static readonly SKColor[] SeriesColors = new[]
         {
             SKColors.Yellow, SKColors.Red, SKColors.Green,
             SKColors.Cyan, SKColors.Magenta, SKColors.Orange,
             SKColors.Blue, SKColors.Violet
         };
 
-        public Axis[] XAxes => new Axis[] { new Axis { LabelsRotation = 0, IsVisible = false } };
-        public Axis[] YAxes => new Axis[]
-        {
-            new Axis
-            {
-                Name = "°C",
-                LabelsPaint = new SolidColorPaint(SKColors.White),
-                NamePaint = new SolidColorPaint(SKColors.White)
-            }
-        };
-
         public event PropertyChangedEventHandler? PropertyChanged;
-
-        private List<PLCVariable> allVariables = new();
 
         public TemperatureViewModel(PLCConfig config, int index)
         {
@@ -134,7 +139,7 @@ namespace HMI_TemperatureControl
             _ipAddress = config.IP;
             _port = config.Port;
             _unitId = config.ID;
-            allVariables = config.Variables.ToList();
+            AllVariables = config.Variables.ToList();
 
             Title = !string.IsNullOrEmpty(config.Name)
                 ? $"{config.Name} ({config.IP})"
@@ -142,32 +147,30 @@ namespace HMI_TemperatureControl
 
             foreach (var variable in config.Variables)
             {
-                if (variable.ShowInGraph)
-                {
-                    SeriesMap[variable.Name] = new ObservableCollection<ObservableValue>();
-                    FullDataMap[variable.Name] = new List<float>();
-                }
-
                 if (variable.IsWritable)
                 {
-                    var wrapper = new WritableVariableWrapper
-                    {
-                        Variable = variable,
-                        Value = string.Empty
-                    };
-
-                    wrapper.WriteCommand = new Command(async () =>
-                    {
-                        await WriteVariableAsync(wrapper);
-                    });
-
+                    var wrapper = new WritableVariableWrapper();
+                    wrapper.Variable = variable;
+                    wrapper.Value = string.Empty;
+                    wrapper.WriteCommand = new Command(async () => await WriteVariableAsync(wrapper));
                     WritableVariableWrappers.Add(wrapper);
                 }
+            }
 
-                if (variable.ShowAsText)
+            foreach (var group in config.GraphGroups)
+            {
+                var graph = new GraphViewModel { Title = group.Name };
+                foreach (var varId in group.VariableIDs)
                 {
-                    LatestTextValues[variable.Name] = "--";
+                    var variable = config.Variables.FirstOrDefault(v => v.ID == varId);
+                    if (variable == null) continue;
+
+                    graph.SeriesMap[varId] = new ObservableCollection<ObservableValue>();
+                    graph.FullDataMap[varId] = new List<float>();
+                    if (variable.ShowAsText)
+                        graph.LatestTextValues[varId] = "--";
                 }
+                Graphs.Add(graph);
             }
 
             Task.Run(async () => await TemperatureLoopAsync(config.Variables.ToList(), _readCancellationTokenSource.Token));
@@ -194,16 +197,16 @@ namespace HMI_TemperatureControl
                         if (v.Registers.Count >= 2)
                         {
                             float val = await _modbusClient.ReadTemperatureFloatAsync(v.Registers[0]);
-                            return (v.Name, val);
+                            return (v.ID, val);
                         }
-                        return (v.Name, float.NaN);
+                        return (v.ID, float.NaN);
                     }).ToArray();
 
                     var allTask = Task.WhenAll(tasks);
                     if (await Task.WhenAny(allTask, Task.Delay(1000)) == allTask)
                     {
-                        foreach (var (name, val) in allTask.Result)
-                            newValues[name] = val;
+                        foreach (var (id, val) in allTask.Result)
+                            newValues[id] = val;
 
                         success = true;
                         IsConnectionDown = false;
@@ -230,23 +233,29 @@ namespace HMI_TemperatureControl
 
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    foreach (var (key, value) in newValues)
+                    foreach (var graph in Graphs)
                     {
-                        if (SeriesMap.ContainsKey(key))
+                        foreach (var key in graph.SeriesMap.Keys)
                         {
-                            FullDataMap[key].Add(value);
-                            if (FullDataMap[key].Count > 1000)
-                                FullDataMap[key].RemoveAt(0);
+                            if (newValues.TryGetValue(key, out float value))
+                            {
+                                if (!graph.FullDataMap.ContainsKey(key))
+                                    graph.FullDataMap[key] = new List<float>();
+
+                                graph.FullDataMap[key].Add(value);
+                                if (graph.FullDataMap[key].Count > 1000)
+                                    graph.FullDataMap[key].RemoveAt(0);
+
+                                var name = AllVariables.FirstOrDefault(v => v.ID == key)?.Name ?? key;
+                                if (graph.LatestTextValues.ContainsKey(key))
+                                    graph.LatestTextValues[key] = $"{name}: {value:0.00}";
+                            }
                         }
 
-                        if (LatestTextValues.ContainsKey(key))
-                        {
-                            LatestTextValues[key] = $"{key}: {value:0.00}";
-                        }
+                        UpdateChartSeries(graph);
+                        UpdateTextValues(graph);
                     }
 
-                    UpdateChartSeries();
-                    UpdateTextValues();
                     LastTimestamp = DateTime.Now.ToString("HH:mm:ss dd.MM.yyyy");
                 });
 
@@ -254,38 +263,32 @@ namespace HMI_TemperatureControl
             }
         }
 
-        private void UpdateTextValues()
+        private void UpdateTextValues(GraphViewModel graph)
         {
-            TextValueItems.Clear();
-            foreach (var pair in LatestTextValues)
-                TextValueItems.Add(pair.Value);
+            graph.TextValueItems.Clear();
+            foreach (var pair in graph.LatestTextValues)
+                graph.TextValueItems.Add(pair.Value);
         }
 
-        private void UpdateChartSeries()
+        private void UpdateChartSeries(GraphViewModel graph)
         {
-            foreach (var key in SeriesMap.Keys)
+            foreach (var key in graph.SeriesMap.Keys)
             {
-                SeriesMap[key].Clear();
-                foreach (var val in FullDataMap[key].TakeLast(DisplayedItemCount))
-                    SeriesMap[key].Add(new ObservableValue(val));
+                graph.SeriesMap[key].Clear();
+                foreach (var val in graph.FullDataMap[key].TakeLast(DisplayedItemCount))
+                    graph.SeriesMap[key].Add(new ObservableValue(val));
             }
         }
 
         private async Task WriteVariableAsync(WritableVariableWrapper wrapper)
         {
-            Debug.WriteLine($"[TEST] Klik na zápis pre ID: {wrapper.Variable.ID}");
-
             if (wrapper.Variable.Registers.Count < 2 || !_modbusClient.IsConnected)
-            {
-                Debug.WriteLine($"[ERROR] Premenná {wrapper.Variable.Name} má neplatné registre alebo PLC nie je pripojené.");
                 return;
-            }
 
             if (float.TryParse(wrapper.Value, out float value))
             {
                 try
                 {
-                    Debug.WriteLine($"[WRITE] Pokus o zápis {value} do registrov: {string.Join(",", wrapper.Variable.Registers)}");
                     await _modbusClient.WriteReferenceTemperatureAsync(value, wrapper.Variable.Registers[0]);
                     await Toast.Make($"Zápis premennej {wrapper.Variable.Name}: {value:0.0} {wrapper.Variable.Unit}").Show();
                 }
@@ -293,10 +296,6 @@ namespace HMI_TemperatureControl
                 {
                     await Toast.Make($"Zápis premennej {wrapper.Variable.Name} zlyhal").Show();
                 }
-            }
-            else
-            {
-                Debug.WriteLine($"[ERROR] Neplatná hodnota pre zápis: {wrapper.Value}");
             }
         }
 
