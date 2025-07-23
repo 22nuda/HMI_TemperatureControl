@@ -39,7 +39,6 @@
                 <CollectionView ItemsSource="{Binding PLCs}">
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
-                            <!-- Tento Frame dostáva meno, aby sme sa vedeli odkázať -->
                             <Frame x:Name="plcFrame" BorderColor="Gray" BackgroundColor="#2A2A2A" Padding="10">
                                 <VerticalStackLayout Spacing="10">
                                     <Label Text="PLC konfigurácia" TextColor="White" FontAttributes="Bold" />
@@ -102,12 +101,14 @@
                                             </DataTemplate>
                                         </CollectionView.ItemTemplate>
                                     </CollectionView>
-
                                 </VerticalStackLayout>
                             </Frame>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
                 </CollectionView>
+
+                <!-- 🔘 Tlačidlo na pridanie ďalšieho PLC -->
+                <Button Text="Pridať PLC" Clicked="OnAddPLCClicked" />
 
                 <!-- Akcie -->
                 <HorizontalStackLayout Spacing="10">
