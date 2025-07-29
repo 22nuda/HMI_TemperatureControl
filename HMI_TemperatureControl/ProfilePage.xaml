@@ -11,6 +11,7 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
+    
     <ScrollView>
         <VerticalStackLayout Padding="10" Spacing="20">
 
