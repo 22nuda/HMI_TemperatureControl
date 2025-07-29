@@ -32,6 +32,7 @@ namespace HMI_TemperatureControl
         public TemperatureViewModel Parent { get; set; }
 
         public string Title { get; set; } = string.Empty;
+        public string YAxisUnit { get; set; } = "°C"; // Predvolená jednotka
         public Dictionary<string, ObservableCollection<ObservableValue>> SeriesMap { get; set; } = new();
         public Dictionary<string, List<float>> FullDataMap { get; set; } = new();
         public Dictionary<string, string> LatestTextValues { get; set; } = new();
@@ -61,7 +62,7 @@ namespace HMI_TemperatureControl
         {
             new Axis
             {
-                Name = "°C",
+                Name = YAxisUnit, // Namiesto fixnej "°C"
                 LabelsPaint = new SolidColorPaint(SKColors.White),
                 NamePaint = new SolidColorPaint(SKColors.White)
             }
@@ -167,7 +168,8 @@ namespace HMI_TemperatureControl
                 var graph = new GraphViewModel
                 {
                     Title = group.Name,
-                    Parent = this
+                    Parent = this,
+                    YAxisUnit = group.YAxisUnit // Nastaviť jednotku z konfigurácie
                 };
 
                 foreach (var varId in group.VariableIDs)

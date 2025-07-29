@@ -266,6 +266,7 @@ namespace HMI_TemperatureControl
         {
             if (sender is CheckBox checkBox && checkBox.BindingContext is PLCVariable variable)
             {
+                // Nájdeme graf Frame
                 Element parent = checkBox.Parent as Element;
                 while (parent != null && !(parent is Frame))
                 {
@@ -274,6 +275,7 @@ namespace HMI_TemperatureControl
 
                 if (parent is Frame graphFrame && graphFrame.BindingContext is PLCGraphGroup graph)
                 {
+                    // Aktualizujeme VariableIDs zoznam
                     if (e.Value)
                     {
                         if (!graph.VariableIDs.Contains(variable.ID))
@@ -281,10 +283,11 @@ namespace HMI_TemperatureControl
                     }
                     else
                     {
-                        if (graph.VariableIDs.Contains(variable.ID))
-                            graph.VariableIDs.Remove(variable.ID);
+                        graph.VariableIDs.Remove(variable.ID);
                     }
-                    System.Diagnostics.Debug.WriteLine($"Aktuálny zoznam VariableIDs: {string.Join(",", graph.VariableIDs)}");
+
+                    System.Diagnostics.Debug.WriteLine($"Graf '{graph.Name}' - Variable '{variable.Name}' - Checked: {e.Value}");
+                    System.Diagnostics.Debug.WriteLine($"VariableIDs: [{string.Join(", ", graph.VariableIDs)}]");
                 }
             }
         }
@@ -320,3 +323,4 @@ namespace HMI_TemperatureControl
         }
     }
 }
+//                 plc.Variables.Remove(variable);

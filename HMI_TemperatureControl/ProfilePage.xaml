@@ -82,23 +82,27 @@
                                                 <Frame x:Name="graphGroupFrame" BorderColor="DarkGray" BackgroundColor="#333" Padding="10">
                                                     <VerticalStackLayout Spacing="5">
                                                         <Entry Text="{Binding Name}" Placeholder="Názov grafu" TextColor="Black" BackgroundColor="White" />
+                                                        <!-- NOVÉ POLE PRE JEDNOTKU Y OSI -->
+                                                        <Entry Text="{Binding YAxisUnit}" Placeholder="Jednotka Y osi (napr. °C, bar, %)" TextColor="Black" BackgroundColor="White" />
                                                         <Label Text="Vyber veličiny do grafu:" TextColor="White" />
 
-                                                        <!-- TOTO JE NOVÝ CHECKBOX: -->
                                                         <CollectionView ItemsSource="{Binding BindingContext.Variables, Source={x:Reference plcFrame}}">
                                                             <CollectionView.ItemTemplate>
                                                                 <DataTemplate>
                                                                     <HorizontalStackLayout>
-                                                                        <CheckBox 
-                    IsChecked="{Binding Source={x:Reference graphGroupFrame}, Converter={StaticResource VariableInGraphConverter}, ConverterParameter={Binding ID}}"
-                    CheckedChanged="OnGraphVariableCheckedChanged"
-                    BindingContext="{Binding .}" />
+                                                                        <CheckBox CheckedChanged="OnGraphVariableCheckedChanged">
+                                                                            <CheckBox.IsChecked>
+                                                                                <MultiBinding Converter="{StaticResource VariableInGraphConverter}">
+                                                                                    <Binding Source="{x:Reference graphGroupFrame}" Path="BindingContext" />
+                                                                                    <Binding Path="." />
+                                                                                </MultiBinding>
+                                                                            </CheckBox.IsChecked>
+                                                                        </CheckBox>
                                                                         <Label Text="{Binding Name}" TextColor="White" />
                                                                     </HorizontalStackLayout>
                                                                 </DataTemplate>
                                                             </CollectionView.ItemTemplate>
                                                         </CollectionView>
-
 
                                                         <Button Text="Zmazať graf" Clicked="OnRemoveGraphClicked" />
                                                     </VerticalStackLayout>
@@ -128,3 +132,4 @@
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
+<!-- Event Handlers -->

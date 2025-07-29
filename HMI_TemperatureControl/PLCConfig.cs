@@ -9,13 +9,14 @@ namespace HMI_TemperatureControl
     {
         public string Name { get; set; } = "Graf 1"; // Napr. "Teploty", "Tlak", atď.
         public List<string> VariableIDs { get; set; } = new(); // ID veličín patriacich do tohto grafu
+        public string YAxisUnit { get; set; } = "°C"; // Add this property with default unit
     }
 
     // Konfigurácia jedného PLC zariadenia
     public class PLCConfig
     {
-        public string Name { get; set; } = string.Empty;
-        public string IP { get; set; } = string.Empty;
+        public string Name { get; set; } = "PLC_Meno";
+        public string IP { get; set; } = "192.168.0.10";
         public int Port { get; set; } = 502;
         public byte ID { get; set; } = 1;
 

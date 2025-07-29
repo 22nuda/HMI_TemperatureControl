@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 
 namespace HMI_TemperatureControl
 {
-    public class PLCVariable
+    public class PLCVariable : INotifyPropertyChanged
     {
         public string Name { get; set; } = string.Empty;
         public string ID { get; set; } = string.Empty;
@@ -17,7 +18,29 @@ namespace HMI_TemperatureControl
         [JsonIgnore]
         public List<ushort> Registers { get; set; } = new();
 
-        // IsInGraph je definitívne odstránený!
+        // Pomocná vlastnosť pre UI binding
+        [JsonIgnore]
+        private bool _isInGraph;
+        
+        [JsonIgnore]
+        public bool IsInGraph
+        {
+            get => _isInGraph;
+            set
+            {
+                if (_isInGraph != value)
+                {
+                    _isInGraph = value;
+                    OnPropertyChanged(nameof(IsInGraph));
+                }
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+        protected virtual void OnPropertyChanged(string propertyName)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
 
         public override string ToString()
         {
