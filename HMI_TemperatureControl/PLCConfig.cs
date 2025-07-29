@@ -12,6 +12,7 @@ namespace HMI_TemperatureControl
         public string YAxisUnit { get; set; } = "°C"; // Add this property with default unit
     }
 
+
     // Konfigurácia jedného PLC zariadenia
     public class PLCConfig
     {
