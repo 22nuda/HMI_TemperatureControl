@@ -18,7 +18,7 @@
             <CollectionView x:Name="ProfilesCollection" ItemsSource="{Binding Profiles}" SelectionMode="Single" SelectionChanged="OnProfileSelected">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Frame BorderColor="White" BackgroundColor="#1E1E1E" Padding="10">
+                        <Frame BorderColor="White" BackgroundColor="transparent" Padding="10" InputTransparent="False">
                             <Label Text="{Binding Name}" TextColor="White" FontSize="18" />
                         </Frame>
                     </DataTemplate>
