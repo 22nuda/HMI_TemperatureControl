@@ -13,6 +13,7 @@ namespace HMI_TemperatureControl
     }
 
 
+
     // Konfigurácia jedného PLC zariadenia
     public class PLCConfig
     {
