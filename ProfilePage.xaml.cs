@@ -1,0 +1,301 @@
+﻿using Microsoft.Maui.Controls;
+using Microsoft.Maui.Storage;
+using System;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Collections.Generic;
+
+namespace HMI_TemperatureControl
+{
+    public partial class ProfilePage : ContentPage
+    {
+        public ObservableCollection<Profile> Profiles { get; set; } = new();
+        private Profile? selectedProfile;
+        private Profile? currentEditingProfile;
+
+        public ProfilePage()
+        {
+            InitializeComponent();
+            BindingContext = this;
+        }
+
+        protected override void OnAppearing()
+        {
+            base.OnAppearing();
+            Profiles.Clear();
+            foreach (var profile in ProfileManager.Profiles)
+            {
+                Profiles.Add(profile);
+            }
+            ProfilesCollection.SelectedItem = null;
+            selectedProfile = null;
+            EditButton.IsEnabled = false;
+            DeleteButton.IsEnabled = false;
+            LoadButton.IsEnabled = false;
+        }
+
+        private void OnProfileSelected(object sender, SelectionChangedEventArgs e)
+        {
+            selectedProfile = e.CurrentSelection.FirstOrDefault() as Profile;
+            EditButton.IsEnabled = selectedProfile != null;
+            DeleteButton.IsEnabled = selectedProfile != null;
+            LoadButton.IsEnabled = selectedProfile != null;
+        }
+
+        private void OnAddProfileClicked(object sender, EventArgs e)
+        {
+            var newProfile = new Profile { Name = "Nový profil" };
+            newProfile.PLCs.Add(new PLCConfig { Port = 502, ID = 1 });
+            selectedProfile = null;
+            StartEditingProfile(newProfile);
+        }
+
+        private void OnEditProfileClicked(object sender, EventArgs e)
+        {
+            if (selectedProfile == null) return;
+
+            var profileCopy = new Profile { Name = selectedProfile.Name };
+            foreach (var plc in selectedProfile.PLCs)
+            {
+                var plcCopy = new PLCConfig
+                {
+                    Name = plc.Name,
+                    IP = plc.IP,
+                    Port = plc.Port,
+                    ID = plc.ID
+                };
+
+                foreach (var variable in plc.Variables)
+                {
+                    var varCopy = new PLCVariable
+                    {
+                        Name = variable.Name,
+                        ID = variable.ID,
+                        RegisterList = variable.RegisterList,
+                        Unit = variable.Unit,
+                        IsWritable = variable.IsWritable,
+                        ShowInGraph = variable.ShowInGraph,
+                        ShowAsText = variable.ShowAsText
+                    };
+                    plcCopy.Variables.Add(varCopy);
+                }
+
+                foreach (var group in plc.GraphGroups)
+                {
+                    var groupCopy = new PLCGraphGroup
+                    {
+                        Name = group.Name,
+                        VariableIDs = new List<string>(group.VariableIDs)
+                    };
+                    plcCopy.GraphGroups.Add(groupCopy);
+                }
+
+                foreach (var variable in plcCopy.Variables)
+                {
+                    variable.IsInGraph = plcCopy.GraphGroups.Any(g => g.VariableIDs.Contains(variable.ID));
+                }
+
+                profileCopy.PLCs.Add(plcCopy);
+            }
+
+            StartEditingProfile(profileCopy);
+        }
+
+        private void StartEditingProfile(Profile profile)
+        {
+            currentEditingProfile = profile;
+            EditSection.BindingContext = currentEditingProfile;
+
+            ProfilesCollection.IsVisible = false;
+            AddButton.IsVisible = false;
+            EditButton.IsVisible = false;
+            DeleteButton.IsVisible = false;
+            LoadButton.IsVisible = false;
+            EditSection.IsVisible = true;
+        }
+
+        private void OnAddPLCClicked(object sender, EventArgs e)
+        {
+            currentEditingProfile?.PLCs.Add(new PLCConfig { Port = 502, ID = 1 });
+        }
+
+        private void OnRemovePLCClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCConfig plc)
+            {
+                currentEditingProfile?.PLCs.Remove(plc);
+            }
+        }
+
+        private void OnAddVariableClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCConfig plc)
+            {
+                plc.Variables.Add(new PLCVariable
+                {
+                    Name = string.Empty,
+                    ID = string.Empty,
+                    RegisterList = string.Empty,
+                    Unit = "°C",
+                    IsWritable = false,
+                    ShowInGraph = false,
+                    ShowAsText = false
+                });
+            }
+        }
+
+        private void OnRemoveVariableClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCVariable variable)
+            {
+                foreach (var plc in selectedProfile?.PLCs ?? new())
+                {
+                    if (plc.Variables.Contains(variable))
+                    {
+                        plc.Variables.Remove(variable);
+                        break;
+                    }
+                }
+                if (currentEditingProfile?.PLCs.Any(p => p.Variables.Contains(variable)) == true)
+                {
+                    currentEditingProfile.PLCs.First(p => p.Variables.Contains(variable)).Variables.Remove(variable);
+                }
+                ProfileManager.SaveProfiles();
+            }
+        }
+
+        private void OnAddGraphClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCConfig plc)
+            {
+                var newGraph = new PLCGraphGroup
+                {
+                    Name = $"Graf {plc.GraphGroups.Count + 1}",
+                    VariableIDs = new List<string>()
+                };
+
+                plc.GraphGroups.Add(newGraph);
+
+                foreach (var variable in plc.Variables)
+                {
+                    variable.IsInGraph = false;
+                }
+            }
+        }
+
+        private void OnRemoveGraphClicked(object sender, EventArgs e)
+        {
+            if (sender is Button btn && btn.BindingContext is PLCGraphGroup graphToRemove)
+            {
+                foreach (var plc in currentEditingProfile?.PLCs ?? new())
+                {
+                    if (plc.GraphGroups.Contains(graphToRemove))
+                    {
+                        plc.GraphGroups.Remove(graphToRemove);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private async void OnSaveProfileClicked(object sender, EventArgs e)
+        {
+            if (currentEditingProfile == null) return;
+
+            foreach (var plc in currentEditingProfile.PLCs)
+            {
+                foreach (var variable in plc.Variables)
+                {
+                    variable.Registers.Clear();
+
+                    if (!string.IsNullOrWhiteSpace(variable.RegisterList))
+                    {
+                        var parts = variable.RegisterList.Split(',', ';', ' ');
+                        foreach (var p in parts)
+                        {
+                            if (ushort.TryParse(p, out ushort addr))
+                                variable.Registers.Add(addr);
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(variable.ID))
+                    {
+                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    }
+                }
+
+                foreach (var graph in plc.GraphGroups)
+                {
+                    graph.VariableIDs.Clear();
+                    foreach (var variable in plc.Variables)
+                    {
+                        if (variable.IsInGraph)
+                            graph.VariableIDs.Add(variable.ID);
+                    }
+                }
+            }
+
+            if (selectedProfile == null)
+            {
+                ProfileManager.Profiles.Add(currentEditingProfile);
+                Profiles.Add(currentEditingProfile);
+            }
+            else
+            {
+                int index = ProfileManager.Profiles.IndexOf(selectedProfile);
+                if (index >= 0)
+                    ProfileManager.Profiles[index] = currentEditingProfile;
+
+                int uiIndex = Profiles.IndexOf(selectedProfile);
+                if (uiIndex >= 0)
+                    Profiles[uiIndex] = currentEditingProfile;
+            }
+
+            ProfileManager.SaveProfiles();
+            EndEditing();
+        }
+
+        private void OnCancelEditClicked(object sender, EventArgs e)
+        {
+            EndEditing();
+        }
+
+        private void EndEditing()
+        {
+            currentEditingProfile = null;
+            EditSection.IsVisible = false;
+            ProfilesCollection.IsVisible = true;
+            AddButton.IsVisible = true;
+            EditButton.IsVisible = true;
+            DeleteButton.IsVisible = true;
+            LoadButton.IsVisible = true;
+            ProfilesCollection.SelectedItem = null;
+            selectedProfile = null;
+            EditButton.IsEnabled = false;
+            DeleteButton.IsEnabled = false;
+            LoadButton.IsEnabled = false;
+        }
+
+        private async void OnDeleteProfileClicked(object sender, EventArgs e)
+        {
+            if (selectedProfile == null) return;
+            bool confirm = await DisplayAlert("Zmazať profil",
+                                              $"Naozaj zmazať profil '{selectedProfile.Name}'?",
+                                              "Áno", "Nie");
+            if (!confirm) return;
+
+            ProfileManager.Profiles.Remove(selectedProfile);
+            Profiles.Remove(selectedProfile);
+            selectedProfile = null;
+
+            ProfileManager.SaveProfiles();
+        }
+
+        private async void OnLoadProfileClicked(object sender, EventArgs e)
+        {
+            if (selectedProfile == null) return;
+            Preferences.Default.Set("LastProfileName", selectedProfile.Name);
+            await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(selectedProfile.Name)}");
+        }
+    }
+}
