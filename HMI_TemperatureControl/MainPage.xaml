@@ -42,6 +42,13 @@
                                     <DataTemplate>
                                         <VerticalStackLayout Padding="10" Spacing="10" BackgroundColor="#222">
 
+                                            <!-- Pridaný názov grafu -->
+                                            <Label Text="{Binding Title}" 
+                                                   FontSize="16" 
+                                                   FontAttributes="Bold" 
+                                                   TextColor="White" 
+                                                   Margin="0,0,0,5"/>
+
                                             <!-- 🏷️ Legenda -->
                                             <CollectionView ItemsSource="{Binding TemperatureSeries}" ItemsLayout="HorizontalList">
                                                 <CollectionView.ItemTemplate>
@@ -64,8 +71,6 @@
                                                                 ZoomMode="X"
                                                                 TooltipPosition="Top" />
 
-                                            
-                                            
                                             <!-- 🕒 Timestamp -->
                                             <Label Text="{Binding Parent.LastTimestamp}"
                                                    TextColor="Gray"
@@ -87,7 +92,6 @@
                                 </CollectionView.ItemTemplate>
                             </CollectionView>
 
-                            
                             <!-- 🖊️ Zápis premenných -->
                             <CollectionView ItemsSource="{Binding WritableVariableWrappers}">
                                 <CollectionView.ItemTemplate>
