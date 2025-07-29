@@ -42,6 +42,7 @@
                                     <DataTemplate>
                                         <VerticalStackLayout Padding="10" Spacing="10" BackgroundColor="#222">
 
+                                            
                                             <!-- Pridaný názov grafu -->
                                             <Label Text="{Binding Title}" 
                                                    FontSize="16" 
