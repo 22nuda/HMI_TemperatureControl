@@ -289,6 +289,7 @@ namespace HMI_TemperatureControl
             }
         }
 
+
         // 💡 UPRAVA – univerzálna metóda na refresh ID a registrov
         private void RefreshVariablesAndIDs()
         {
