@@ -65,6 +65,7 @@
                                                                 TooltipPosition="Top" />
 
                                             
+                                            
                                             <!-- 🕒 Timestamp -->
                                             <Label Text="{Binding Parent.LastTimestamp}"
                                                    TextColor="Gray"
