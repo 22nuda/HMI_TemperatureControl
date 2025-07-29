@@ -85,6 +85,7 @@
                                 </CollectionView.ItemTemplate>
                             </CollectionView>
 
+                            
                             <!-- 🖊️ Zápis premenných -->
                             <CollectionView ItemsSource="{Binding WritableVariableWrappers}">
                                 <CollectionView.ItemTemplate>
