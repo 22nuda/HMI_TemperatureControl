@@ -90,11 +90,6 @@ namespace HMI_TemperatureControl
                     plcCopy.GraphGroups.Add(groupCopy);
                 }
 
-                foreach (var variable in plcCopy.Variables)
-                {
-                    variable.IsInGraph = plcCopy.GraphGroups.Any(g => g.VariableIDs.Contains(variable.ID));
-                }
-
                 profileCopy.PLCs.Add(plcCopy);
             }
 
@@ -164,8 +159,11 @@ namespace HMI_TemperatureControl
             }
         }
 
+        // 💡 UPRAVA – refresh pred pridaním grafu!
         private void OnAddGraphClicked(object sender, EventArgs e)
         {
+            RefreshVariablesAndIDs(); // <-- Toto je dôležité!
+
             if (sender is Button btn && btn.BindingContext is PLCConfig plc)
             {
                 var newGraph = new PLCGraphGroup
@@ -175,11 +173,6 @@ namespace HMI_TemperatureControl
                 };
 
                 plc.GraphGroups.Add(newGraph);
-
-                foreach (var variable in plc.Variables)
-                {
-                    variable.IsInGraph = false;
-                }
             }
         }
 
@@ -198,42 +191,12 @@ namespace HMI_TemperatureControl
             }
         }
 
+        // 💡 UPRAVA – použitie refreshu namiesto duplicity kódu
         private async void OnSaveProfileClicked(object sender, EventArgs e)
         {
+            RefreshVariablesAndIDs();
+
             if (currentEditingProfile == null) return;
-
-            foreach (var plc in currentEditingProfile.PLCs)
-            {
-                foreach (var variable in plc.Variables)
-                {
-                    variable.Registers.Clear();
-
-                    if (!string.IsNullOrWhiteSpace(variable.RegisterList))
-                    {
-                        var parts = variable.RegisterList.Split(',', ';', ' ');
-                        foreach (var p in parts)
-                        {
-                            if (ushort.TryParse(p, out ushort addr))
-                                variable.Registers.Add(addr);
-                        }
-                    }
-
-                    if (string.IsNullOrWhiteSpace(variable.ID))
-                    {
-                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
-                    }
-                }
-
-                foreach (var graph in plc.GraphGroups)
-                {
-                    graph.VariableIDs.Clear();
-                    foreach (var variable in plc.Variables)
-                    {
-                        if (variable.IsInGraph)
-                            graph.VariableIDs.Add(variable.ID);
-                    }
-                }
-            }
 
             if (selectedProfile == null)
             {
@@ -296,6 +259,63 @@ namespace HMI_TemperatureControl
             if (selectedProfile == null) return;
             Preferences.Default.Set("LastProfileName", selectedProfile.Name);
             await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(selectedProfile.Name)}");
+        }
+
+        // Handler pre checkbox v grafoch 
+        private void OnGraphVariableCheckedChanged(object sender, CheckedChangedEventArgs e)
+        {
+            if (sender is CheckBox checkBox && checkBox.BindingContext is PLCVariable variable)
+            {
+                Element parent = checkBox.Parent as Element;
+                while (parent != null && !(parent is Frame))
+                {
+                    parent = parent.Parent as Element;
+                }
+
+                if (parent is Frame graphFrame && graphFrame.BindingContext is PLCGraphGroup graph)
+                {
+                    if (e.Value)
+                    {
+                        if (!graph.VariableIDs.Contains(variable.ID))
+                            graph.VariableIDs.Add(variable.ID);
+                    }
+                    else
+                    {
+                        if (graph.VariableIDs.Contains(variable.ID))
+                            graph.VariableIDs.Remove(variable.ID);
+                    }
+                    System.Diagnostics.Debug.WriteLine($"Aktuálny zoznam VariableIDs: {string.Join(",", graph.VariableIDs)}");
+                }
+            }
+        }
+
+        // 💡 UPRAVA – univerzálna metóda na refresh ID a registrov
+        private void RefreshVariablesAndIDs()
+        {
+            if (currentEditingProfile == null) return;
+
+            foreach (var plc in currentEditingProfile.PLCs)
+            {
+                foreach (var variable in plc.Variables)
+                {
+                    variable.Registers.Clear();
+
+                    if (!string.IsNullOrWhiteSpace(variable.RegisterList))
+                    {
+                        var parts = variable.RegisterList.Split(',', ';', ' ');
+                        foreach (var p in parts)
+                        {
+                            if (ushort.TryParse(p, out ushort addr))
+                                variable.Registers.Add(addr);
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(variable.ID))
+                    {
+                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    }
+                }
+            }
         }
     }
 }

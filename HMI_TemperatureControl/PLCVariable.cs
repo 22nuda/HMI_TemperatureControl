@@ -11,15 +11,13 @@ namespace HMI_TemperatureControl
         public string RegisterList { get; set; } = string.Empty;
         public string Unit { get; set; } = "°C";
         public bool ShowAsText { get; set; } = false;
-
         public bool IsWritable { get; set; } = false;
         public bool ShowInGraph { get; set; } = false;
 
         [JsonIgnore]
         public List<ushort> Registers { get; set; } = new();
 
-        [JsonIgnore]
-        public bool IsInGraph { get; set; } = false; // ➕ Nová pomocná property pre zaškrtnutie checkboxu
+        // IsInGraph je definitívne odstránený!
 
         public override string ToString()
         {

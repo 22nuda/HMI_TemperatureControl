@@ -11,7 +11,6 @@
         </ResourceDictionary>
     </ContentPage.Resources>
 
-    
     <ScrollView>
         <VerticalStackLayout Padding="10" Spacing="20">
 
@@ -19,7 +18,7 @@
             <CollectionView x:Name="ProfilesCollection" ItemsSource="{Binding Profiles}" SelectionMode="Single" SelectionChanged="OnProfileSelected">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Frame BorderColor="White" BackgroundColor="transparent" Padding="10" InputTransparent="False">
+                        <Frame BorderColor="White" BackgroundColor="#1E1E1E" Padding="10">
                             <Label Text="{Binding Name}" TextColor="White" FontSize="18" />
                         </Frame>
                     </DataTemplate>
@@ -80,21 +79,26 @@
                                     <CollectionView ItemsSource="{Binding GraphGroups}">
                                         <CollectionView.ItemTemplate>
                                             <DataTemplate>
-                                                <Frame BorderColor="DarkGray" BackgroundColor="#333" Padding="10">
+                                                <Frame x:Name="graphGroupFrame" BorderColor="DarkGray" BackgroundColor="#333" Padding="10">
                                                     <VerticalStackLayout Spacing="5">
                                                         <Entry Text="{Binding Name}" Placeholder="Názov grafu" TextColor="Black" BackgroundColor="White" />
                                                         <Label Text="Vyber veličiny do grafu:" TextColor="White" />
 
+                                                        <!-- TOTO JE NOVÝ CHECKBOX: -->
                                                         <CollectionView ItemsSource="{Binding BindingContext.Variables, Source={x:Reference plcFrame}}">
                                                             <CollectionView.ItemTemplate>
                                                                 <DataTemplate>
                                                                     <HorizontalStackLayout>
-                                                                        <CheckBox IsChecked="{Binding IsInGraph, Mode=TwoWay}" />
+                                                                        <CheckBox 
+                    IsChecked="{Binding Source={x:Reference graphGroupFrame}, Converter={StaticResource VariableInGraphConverter}, ConverterParameter={Binding ID}}"
+                    CheckedChanged="OnGraphVariableCheckedChanged"
+                    BindingContext="{Binding .}" />
                                                                         <Label Text="{Binding Name}" TextColor="White" />
                                                                     </HorizontalStackLayout>
                                                                 </DataTemplate>
                                                             </CollectionView.ItemTemplate>
                                                         </CollectionView>
+
 
                                                         <Button Text="Zmazať graf" Clicked="OnRemoveGraphClicked" />
                                                     </VerticalStackLayout>
