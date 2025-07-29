@@ -21,7 +21,15 @@
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
                         <VerticalStackLayout Padding="10" Spacing="20" BackgroundColor="#1A1A1A">
-                            <Label Text="{Binding Title}" FontSize="20" TextColor="White" FontAttributes="Bold" />
+
+                            <!-- Názov PLC + upozornenie na odpojenie -->
+                            <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                                <Label Text="{Binding Title}" FontSize="20" TextColor="White" FontAttributes="Bold" />
+                                <Label Text="(PLC odpojené)"
+                                       TextColor="Red"
+                                       FontAttributes="Bold"
+                                       IsVisible="{Binding IsConnectionDown}" />
+                            </HorizontalStackLayout>
 
                             <HorizontalStackLayout>
                                 <Label Text="Počet bodov:" TextColor="White" />
@@ -91,8 +99,6 @@
                                 </CollectionView.ItemTemplate>
                             </CollectionView>
 
-                            
-                            
                         </VerticalStackLayout>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
