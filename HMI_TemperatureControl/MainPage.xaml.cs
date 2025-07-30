@@ -87,6 +87,18 @@ namespace HMI_TemperatureControl
             await Shell.Current.GoToAsync("//ProfilePage");
         }
 
+        private async void OnHMIClicked(object sender, EventArgs e)
+        {
+            if (!string.IsNullOrEmpty(profileName))
+            {
+                await Shell.Current.GoToAsync($"//HMIPage?profile={Uri.EscapeDataString(profileName)}");
+            }
+            else
+            {
+                await DisplayAlert("Chyba", "Nie je načítaný žiadny profil.", "OK");
+            }
+        }
+
         private void OnRemoveVariableClicked(object sender, EventArgs e)
         {
             if (sender is Button btn && btn.BindingContext is PLCVariable variable)

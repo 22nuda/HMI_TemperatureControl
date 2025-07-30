@@ -9,8 +9,14 @@
     <ShellContent Title="Profily"
                  ContentTemplate="{DataTemplate local:ProfilePage}"
                  Route="ProfilePage" />
+    
     <!-- Main page (with loaded profile) -->
     <ShellContent Title="Home"
                  ContentTemplate="{DataTemplate local:MainPage}"
                  Route="MainPage" />
+    
+    <!-- HMI Interface page -->
+    <ShellContent Title="HMI"
+                 ContentTemplate="{DataTemplate local:HMIPage}"
+                 Route="HMIPage" />
 </Shell>

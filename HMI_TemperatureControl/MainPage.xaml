@@ -7,7 +7,6 @@
              x:Name="MainPageRef"
              BackgroundColor="Black">
 
-    
     <ContentPage.Resources>
         <ResourceDictionary>
             <local:SeriesColorConverter x:Key="SeriesColorConverter" />
@@ -17,6 +16,10 @@
     <ScrollView>
         <VerticalStackLayout Padding="10" Spacing="20">
             <Button Text="Späť na profily" Clicked="OnProfilesClicked" />
+            <Button Text="HMI Interface" 
+                    Clicked="OnHMIClicked" 
+                    BackgroundColor="#0D7377" 
+                    TextColor="White" />
 
             <CollectionView ItemsSource="{Binding PLCViewModels}">
                 <CollectionView.ItemTemplate>
