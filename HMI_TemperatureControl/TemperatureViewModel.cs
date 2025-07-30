@@ -41,9 +41,11 @@ namespace HMI_TemperatureControl
         public ISeries[] TemperatureSeries =>
             SeriesMap.Select((kvp, index) =>
             {
-                var colorIndex = Math.Abs(kvp.Key.GetHashCode()) % TemperatureViewModel.SeriesColors.Length;
-                var color = TemperatureViewModel.SeriesColors[colorIndex];
-                var name = Parent.AllVariables.FirstOrDefault(v => v.ID == kvp.Key)?.Name ?? kvp.Key;
+                // Nové: používame PLCConfig.GetVariableColor namiesto hash
+                var variable = Parent.AllVariables.FirstOrDefault(v => v.ID == kvp.Key);
+                var color = variable != null ? PLCConfig.GetVariableColor(variable) : PLCConfig.PresetColors[0];
+                var name = variable?.Name ?? kvp.Key;
+                
                 return new LineSeries<ObservableValue>
                 {
                     Values = kvp.Value,
@@ -130,6 +132,7 @@ namespace HMI_TemperatureControl
 
         public List<int> AvailableItemCounts { get; } = new() { 30, 50, 100, 200 };
 
+        // Zachováme starú paletu pre kompatibilitu, ale nepoužíva sa už
         public static readonly SKColor[] SeriesColors = new[]
         {
             SKColors.Yellow, SKColors.Red, SKColors.Green,
@@ -146,6 +149,9 @@ namespace HMI_TemperatureControl
             _port = config.Port;
             _unitId = config.ID;
             AllVariables = config.Variables.ToList();
+
+            // Priradiť unikátne farby všetkým premenným
+            PLCConfig.AssignUniqueColors(AllVariables);
 
             Title = !string.IsNullOrEmpty(config.Name)
                 ? $"{config.Name} ({config.IP})"

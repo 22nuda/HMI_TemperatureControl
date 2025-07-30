@@ -29,17 +29,34 @@ namespace HMI_TemperatureControl
             }
             ProfilesCollection.SelectedItem = null;
             selectedProfile = null;
-            EditButton.IsEnabled = false;
-            DeleteButton.IsEnabled = false;
-            LoadButton.IsEnabled = false;
+            UpdateButtonStates();
         }
 
+        // ✅ OPRAVENÉ - lepšie handling pre Android
         private void OnProfileSelected(object sender, SelectionChangedEventArgs e)
         {
             selectedProfile = e.CurrentSelection.FirstOrDefault() as Profile;
-            EditButton.IsEnabled = selectedProfile != null;
-            DeleteButton.IsEnabled = selectedProfile != null;
-            LoadButton.IsEnabled = selectedProfile != null;
+            UpdateButtonStates();
+        }
+
+        // ✅ NOVÁ METÓDA - alternatívny handler pre tap gesture
+        private void OnProfileTapped(object sender, EventArgs e)
+        {
+            if (sender is Border border && border.BindingContext is Profile profile)
+            {
+                selectedProfile = profile;
+                ProfilesCollection.SelectedItem = profile;
+                UpdateButtonStates();
+            }
+        }
+
+        // ✅ NOVÁ METÓDA - centralizovaná správa stavov tlačidiel
+        private void UpdateButtonStates()
+        {
+            bool hasSelection = selectedProfile != null;
+            EditButton.IsEnabled = hasSelection;
+            DeleteButton.IsEnabled = hasSelection;
+            LoadButton.IsEnabled = hasSelection;
         }
 
         private void OnAddProfileClicked(object sender, EventArgs e)
@@ -75,7 +92,8 @@ namespace HMI_TemperatureControl
                         Unit = variable.Unit,
                         IsWritable = variable.IsWritable,
                         ShowInGraph = variable.ShowInGraph,
-                        ShowAsText = variable.ShowAsText
+                        ShowAsText = variable.ShowAsText,
+                        ColorIndex = variable.ColorIndex
                     };
                     plcCopy.Variables.Add(varCopy);
                 }
@@ -85,6 +103,7 @@ namespace HMI_TemperatureControl
                     var groupCopy = new PLCGraphGroup
                     {
                         Name = group.Name,
+                        YAxisUnit = group.YAxisUnit,
                         VariableIDs = new List<string>(group.VariableIDs)
                     };
                     plcCopy.GraphGroups.Add(groupCopy);
@@ -134,7 +153,8 @@ namespace HMI_TemperatureControl
                     Unit = "°C",
                     IsWritable = false,
                     ShowInGraph = false,
-                    ShowAsText = false
+                    ShowAsText = false,
+                    ColorIndex = 0
                 });
             }
         }
@@ -159,16 +179,16 @@ namespace HMI_TemperatureControl
             }
         }
 
-        // 💡 UPRAVA – refresh pred pridaním grafu!
         private void OnAddGraphClicked(object sender, EventArgs e)
         {
-            RefreshVariablesAndIDs(); // <-- Toto je dôležité!
+            RefreshVariablesAndIDs();
 
             if (sender is Button btn && btn.BindingContext is PLCConfig plc)
             {
                 var newGraph = new PLCGraphGroup
                 {
                     Name = $"Graf {plc.GraphGroups.Count + 1}",
+                    YAxisUnit = "°C",
                     VariableIDs = new List<string>()
                 };
 
@@ -191,8 +211,7 @@ namespace HMI_TemperatureControl
             }
         }
 
-        // 💡 UPRAVA – použitie refreshu namiesto duplicity kódu
-        private async void OnSaveProfileClicked(object sender, EventArgs e)
+        private void OnSaveProfileClicked(object sender, EventArgs e)
         {
             RefreshVariablesAndIDs();
 
@@ -234,9 +253,7 @@ namespace HMI_TemperatureControl
             LoadButton.IsVisible = true;
             ProfilesCollection.SelectedItem = null;
             selectedProfile = null;
-            EditButton.IsEnabled = false;
-            DeleteButton.IsEnabled = false;
-            LoadButton.IsEnabled = false;
+            UpdateButtonStates();
         }
 
         private async void OnDeleteProfileClicked(object sender, EventArgs e)
@@ -250,6 +267,7 @@ namespace HMI_TemperatureControl
             ProfileManager.Profiles.Remove(selectedProfile);
             Profiles.Remove(selectedProfile);
             selectedProfile = null;
+            UpdateButtonStates();
 
             ProfileManager.SaveProfiles();
         }
@@ -261,21 +279,19 @@ namespace HMI_TemperatureControl
             await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(selectedProfile.Name)}");
         }
 
-        // Handler pre checkbox v grafoch 
         private void OnGraphVariableCheckedChanged(object sender, CheckedChangedEventArgs e)
         {
             if (sender is CheckBox checkBox && checkBox.BindingContext is PLCVariable variable)
             {
-                // Nájdeme graf Frame
+                // ✅ OPRAVENÉ - lepšie hľadanie parent Frame/Border elementu
                 Element parent = checkBox.Parent as Element;
-                while (parent != null && !(parent is Frame))
+                while (parent != null && !(parent is Border))
                 {
                     parent = parent.Parent as Element;
                 }
 
-                if (parent is Frame graphFrame && graphFrame.BindingContext is PLCGraphGroup graph)
+                if (parent is Border graphBorder && graphBorder.BindingContext is PLCGraphGroup graph)
                 {
-                    // Aktualizujeme VariableIDs zoznam
                     if (e.Value)
                     {
                         if (!graph.VariableIDs.Contains(variable.ID))
@@ -292,8 +308,6 @@ namespace HMI_TemperatureControl
             }
         }
 
-
-        // 💡 UPRAVA – univerzálna metóda na refresh ID a registrov
         private void RefreshVariablesAndIDs()
         {
             if (currentEditingProfile == null) return;
@@ -316,11 +330,10 @@ namespace HMI_TemperatureControl
 
                     if (string.IsNullOrWhiteSpace(variable.ID))
                     {
-                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N")[..6];
                     }
                 }
             }
         }
     }
 }
-//                 plc.Variables.Remove(variable);

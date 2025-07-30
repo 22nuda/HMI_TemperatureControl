@@ -14,13 +14,34 @@
     <ScrollView>
         <VerticalStackLayout Padding="10" Spacing="20">
 
-            <!-- Zoznam profilov -->
-            <CollectionView x:Name="ProfilesCollection" ItemsSource="{Binding Profiles}" SelectionMode="Single" SelectionChanged="OnProfileSelected">
+            <!-- ✅ OPRAVENÉ - Zoznam profilov s lepšou Android podporou -->
+            <CollectionView x:Name="ProfilesCollection" 
+                           ItemsSource="{Binding Profiles}" 
+                           SelectionMode="Single" 
+                           SelectionChanged="OnProfileSelected"
+                           BackgroundColor="Transparent">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Frame BorderColor="White" BackgroundColor="#1E1E1E" Padding="10">
-                            <Label Text="{Binding Name}" TextColor="White" FontSize="18" />
-                        </Frame>
+                        <!-- ✅ POUŽITIE Border namiesto zastaralého Frame -->
+                        <Border Stroke="White" 
+                               BackgroundColor="#1E1E1E" 
+                               Padding="15"
+                               Margin="5"
+                               StrokeThickness="1">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="5" />
+                            </Border.StrokeShape>
+                            
+                            <!-- ✅ PRIDANIE TapGestureRecognizer pre lepšiu Android podporu -->
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnProfileTapped" />
+                            </Border.GestureRecognizers>
+                            
+                            <Label Text="{Binding Name}" 
+                                   TextColor="White" 
+                                   FontSize="18"
+                                   VerticalOptions="Center" />
+                        </Border>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
@@ -40,7 +61,17 @@
                 <CollectionView ItemsSource="{Binding PLCs}">
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
-                            <Frame x:Name="plcFrame" BorderColor="Gray" BackgroundColor="#2A2A2A" Padding="10">
+                            <!-- ✅ POUŽITIE Border namiesto Frame -->
+                            <Border x:Name="plcBorder" 
+                                   Stroke="Gray" 
+                                   BackgroundColor="#2A2A2A" 
+                                   Padding="10"
+                                   Margin="5"
+                                   StrokeThickness="1">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="5" />
+                                </Border.StrokeShape>
+                                
                                 <VerticalStackLayout Spacing="10">
 
                                     <Label Text="PLC konfigurácia" TextColor="White" FontAttributes="Bold" />
@@ -79,21 +110,30 @@
                                     <CollectionView ItemsSource="{Binding GraphGroups}">
                                         <CollectionView.ItemTemplate>
                                             <DataTemplate>
-                                                <Frame x:Name="graphGroupFrame" BorderColor="DarkGray" BackgroundColor="#333" Padding="10">
+                                                <!-- ✅ POUŽITIE Border namiesto Frame -->
+                                                <Border x:Name="graphGroupBorder" 
+                                                       Stroke="DarkGray" 
+                                                       BackgroundColor="#333" 
+                                                       Padding="10"
+                                                       Margin="3"
+                                                       StrokeThickness="1">
+                                                    <Border.StrokeShape>
+                                                        <RoundRectangle CornerRadius="3" />
+                                                    </Border.StrokeShape>
+                                                    
                                                     <VerticalStackLayout Spacing="5">
                                                         <Entry Text="{Binding Name}" Placeholder="Názov grafu" TextColor="Black" BackgroundColor="White" />
-                                                        <!-- NOVÉ POLE PRE JEDNOTKU Y OSI -->
                                                         <Entry Text="{Binding YAxisUnit}" Placeholder="Jednotka Y osi (napr. °C, bar, %)" TextColor="Black" BackgroundColor="White" />
                                                         <Label Text="Vyber veličiny do grafu:" TextColor="White" />
 
-                                                        <CollectionView ItemsSource="{Binding BindingContext.Variables, Source={x:Reference plcFrame}}">
+                                                        <CollectionView ItemsSource="{Binding BindingContext.Variables, Source={x:Reference plcBorder}}">
                                                             <CollectionView.ItemTemplate>
                                                                 <DataTemplate>
                                                                     <HorizontalStackLayout>
                                                                         <CheckBox CheckedChanged="OnGraphVariableCheckedChanged">
                                                                             <CheckBox.IsChecked>
                                                                                 <MultiBinding Converter="{StaticResource VariableInGraphConverter}">
-                                                                                    <Binding Source="{x:Reference graphGroupFrame}" Path="BindingContext" />
+                                                                                    <Binding Source="{x:Reference graphGroupBorder}" Path="BindingContext" />
                                                                                     <Binding Path="." />
                                                                                 </MultiBinding>
                                                                             </CheckBox.IsChecked>
@@ -106,21 +146,19 @@
 
                                                         <Button Text="Zmazať graf" Clicked="OnRemoveGraphClicked" />
                                                     </VerticalStackLayout>
-                                                </Frame>
+                                                </Border>
                                             </DataTemplate>
                                         </CollectionView.ItemTemplate>
                                     </CollectionView>
 
-                                    <!-- ✅ Tlačidlo na zmazanie PLC -->
                                     <Button Text="Zmazať PLC" Clicked="OnRemovePLCClicked" BackgroundColor="MediumVioletRed" TextColor="White" />
 
                                 </VerticalStackLayout>
-                            </Frame>
+                            </Border>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
                 </CollectionView>
 
-                <!-- 🔘 Tlačidlo na pridanie ďalšieho PLC -->
                 <Button Text="Pridať PLC" Clicked="OnAddPLCClicked" />
 
                 <!-- Akcie -->
@@ -132,4 +170,3 @@
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
-<!-- Event Handlers -->

@@ -15,6 +15,9 @@ namespace HMI_TemperatureControl
         public bool IsWritable { get; set; } = false;
         public bool ShowInGraph { get; set; } = false;
 
+        // Nová vlastnosť pre index farby (0-49)
+        public int ColorIndex { get; set; } = 0;
+
         [JsonIgnore]
         public List<ushort> Registers { get; set; } = new();
 

@@ -20,6 +20,15 @@ namespace HMI_TemperatureControl
                 {
                     string json = File.ReadAllText(filePath);
                     Profiles = JsonSerializer.Deserialize<List<Profile>>(json) ?? new List<Profile>();
+                    
+                    // Po načítaní priradíme farby všetkým premenným
+                    foreach (var profile in Profiles)
+                    {
+                        foreach (var plc in profile.PLCs)
+                        {
+                            PLCConfig.AssignUniqueColors(plc.Variables);
+                        }
+                    }
                 }
                 else
                 {
@@ -36,6 +45,15 @@ namespace HMI_TemperatureControl
         {
             try
             {
+                // Pred uložením aktualizujeme farby
+                foreach (var profile in Profiles)
+                {
+                    foreach (var plc in profile.PLCs)
+                    {
+                        PLCConfig.AssignUniqueColors(plc.Variables);
+                    }
+                }
+
                 string filePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "profiles.json");
                 string json = JsonSerializer.Serialize(Profiles, new JsonSerializerOptions { WriteIndented = true });
                 File.WriteAllText(filePath, json);
