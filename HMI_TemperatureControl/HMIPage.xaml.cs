@@ -755,6 +755,7 @@ namespace HMI_TemperatureControl
                     SchemaCanvas.Children.Remove(placedVar.View);
                 }
 
+
                 // Clear the collection
                 PlacedVariables.Clear();
 
