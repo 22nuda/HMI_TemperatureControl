@@ -320,8 +320,23 @@ namespace HMI_TemperatureControl
 
         public void Dispose()
         {
-            _readCancellationTokenSource.Cancel();
-            _modbusClient.Disconnect();
+            try
+            {
+                _readCancellationTokenSource?.Cancel();
+            }
+            catch { /* Ignore cancellation exceptions */ }
+
+            try
+            {
+                _modbusClient?.Dispose(); // Now properly disposes resources
+            }
+            catch { /* Ignore disposal exceptions */ }
+
+            try
+            {
+                _readCancellationTokenSource?.Dispose();
+            }
+            catch { /* Ignore disposal exceptions */ }
         }
     }
 }

@@ -32,6 +32,10 @@
                     Clicked="OnLoadLayoutClicked"
                     BackgroundColor="#4682B4"
                     TextColor="White" />
+			<Button Text="Clear All TAGs"
+                    Clicked="OnClearAllVariables"
+                    BackgroundColor="#DC143C"
+                    TextColor="White" />
 			<Label Text="{Binding ProfileName}"
                    TextColor="White"
                    FontSize="16"
@@ -75,6 +79,7 @@
 				<Grid.RowDefinitions>
 					<RowDefinition Height="Auto" />
 					<RowDefinition Height="*" />
+					<RowDefinition Height="Auto" />
 				</Grid.RowDefinitions>
 
 				<Label Grid.Row="0"
@@ -114,6 +119,33 @@
 						</DataTemplate>
 					</CollectionView.ItemTemplate>
 				</CollectionView>
+
+				<!-- Instructions panel -->
+				<Border Grid.Row="2" 
+                        BackgroundColor="#333"
+                        Stroke="Gray"
+                        StrokeThickness="1"
+                        Padding="8"
+                        Margin="5">
+					<VerticalStackLayout Spacing="3">
+						<Label Text="Instructions:"
+                               TextColor="White"
+                               FontSize="12"
+                               FontAttributes="Bold" />
+						<Label Text="• Select variable, then tap canvas to place"
+                               TextColor="LightGray"
+                               FontSize="10" />
+						<Label Text="• Double-tap TAG to remove"
+                               TextColor="LightGray"
+                               FontSize="10" />
+						<Label Text="• Right-click TAG for menu"
+                               TextColor="LightGray"
+                               FontSize="10" />
+						<Label Text="• Drag to move, pinch to resize"
+                               TextColor="LightGray"
+                               FontSize="10" />
+					</VerticalStackLayout>
+				</Border>
 			</Grid>
 		</Grid>
 	</Grid>
