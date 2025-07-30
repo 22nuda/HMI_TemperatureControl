@@ -81,6 +81,7 @@
 
             
 
+            
             <!-- RIGHT PANEL: List of variables -->
             <Grid Grid.Column="1" Margin="5">
                 <Grid.RowDefinitions>
