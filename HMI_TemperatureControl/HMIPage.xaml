@@ -1,135 +1,120 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:HMI_TemperatureControl"
              x:Class="HMI_TemperatureControl.HMIPage"
              BackgroundColor="Black"
              Title="HMI Interface">
 
-    <ContentPage.Resources>
-        <ResourceDictionary>
-            <local:SeriesColorConverter x:Key="SeriesColorConverter" />
-        </ResourceDictionary>
-    </ContentPage.Resources>
+	<Grid>
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!-- Top panel with navigation and buttons -->
-        <HorizontalStackLayout Grid.Row="0" 
-                               Padding="10" 
-                               Spacing="10" 
+		<!-- Top panel with navigation and buttons -->
+		<HorizontalStackLayout Grid.Row="0"
+                               Padding="10"
+                               Spacing="10"
                                BackgroundColor="#1A1A1A">
-            <Button Text="Back to MainPage" 
-                    Clicked="OnBackClicked" 
-                    BackgroundColor="#555" 
+			<Button Text="Back to MainPage"
+                    Clicked="OnBackClicked"
+                    BackgroundColor="#555"
                     TextColor="White" />
-            <Button Text="Load Schema" 
-                    Clicked="OnLoadSchemaClicked" 
-                    BackgroundColor="#0D7377" 
+			<Button Text="Load Schema"
+                    Clicked="OnLoadSchemaClicked"
+                    BackgroundColor="#0D7377"
                     TextColor="White" />
-            <Button Text="Save Layout" 
-                    Clicked="OnSaveLayoutClicked" 
-                    BackgroundColor="#2E8B57" 
+			<Button Text="Save Layout"
+                    Clicked="OnSaveLayoutClicked"
+                    BackgroundColor="#2E8B57"
                     TextColor="White" />
-            <Button Text="Load Layout" 
-                    Clicked="OnLoadLayoutClicked" 
-                    BackgroundColor="#4682B4" 
+			<Button Text="Load Layout"
+                    Clicked="OnLoadLayoutClicked"
+                    BackgroundColor="#4682B4"
                     TextColor="White" />
-            <Label Text="{Binding ProfileName}" 
-                   TextColor="White" 
-                   FontSize="16" 
+			<Label Text="{Binding ProfileName}"
+                   TextColor="White"
+                   FontSize="16"
                    FontAttributes="Bold"
                    VerticalOptions="Center" />
-        </HorizontalStackLayout>
+		</HorizontalStackLayout>
 
-        <!-- Main layout: Schema on the left + variable panel on the right -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.7*" />
-                <ColumnDefinition Width="0.3*" />
-            </Grid.ColumnDefinitions>
+		<!-- Main layout: Schema on the left + variable panel on the right -->
+		<Grid Grid.Row="1">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="0.7*" />
+				<ColumnDefinition Width="0.3*" />
+			</Grid.ColumnDefinitions>
 
-            <!-- LEFT PANEL: Schema with drag & drop -->
-            <Border Grid.Column="0" 
-        BackgroundColor="#2A2A2A" 
-        Stroke="Gray" 
-        StrokeThickness="1"
-        Margin="5">
+			<!-- LEFT PANEL: Schema with click-to-place -->
+			<Border Grid.Column="0"
+                    BackgroundColor="#2A2A2A"
+                    Stroke="Gray"
+                    StrokeThickness="1"
+                    Margin="5">
 
-                <AbsoluteLayout x:Name="SchemaCanvas"
-                BackgroundColor="Transparent"
-                WidthRequest="800"
-                HeightRequest="600">
+				<AbsoluteLayout x:Name="SchemaCanvas"
+                                BackgroundColor="Transparent"
+                                WidthRequest="800"
+                                HeightRequest="600">
+					<AbsoluteLayout.GestureRecognizers>
+						<TapGestureRecognizer Tapped="OnCanvasTapped" />
+					</AbsoluteLayout.GestureRecognizers>
 
+					<Image x:Name="SchemaImage"
+                           Source="{Binding SchemaImageSource}"
+                           Aspect="AspectFit"
+                           AbsoluteLayout.LayoutBounds="0,0,1,1"
+                           AbsoluteLayout.LayoutFlags="All"
+                           InputTransparent="True" />
+				</AbsoluteLayout>
+			</Border>
 
-                    <!-- Background - schema image -->
-                    <Image x:Name="SchemaImage" 
-               Source="{Binding SchemaImageSource}"
-               Aspect="AspectFit"
-               AbsoluteLayout.LayoutBounds="0,0,1,1"
-               AbsoluteLayout.LayoutFlags="All" />
+			<!-- RIGHT PANEL: List of variables -->
+			<Grid Grid.Column="1" Margin="5">
+				<Grid.RowDefinitions>
+					<RowDefinition Height="Auto" />
+					<RowDefinition Height="*" />
+				</Grid.RowDefinitions>
 
-                    <!-- Dynamic variables will be added here -->
-
-                </AbsoluteLayout>
-
-            </Border>
-
-            
-
-            
-            <!-- RIGHT PANEL: List of variables -->
-            <Grid Grid.Column="1" Margin="5">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <Label Grid.Row="0" 
-                       Text="Available Variables" 
-                       TextColor="White" 
-                       FontSize="16" 
+				<Label Grid.Row="0"
+                       Text="Available Variables"
+                       TextColor="White"
+                       FontSize="16"
                        FontAttributes="Bold"
                        Margin="10" />
 
-                <!-- List of variables for drag -->
-                <ScrollView Grid.Row="1">
-                    <CollectionView ItemsSource="{Binding AvailableVariables}">
-                        <CollectionView.ItemTemplate>
-                            <DataTemplate>
-                                <Border BackgroundColor="#444" 
-                                        StrokeThickness="1" 
-                                        Stroke="{Binding Color, Converter={StaticResource SeriesColorConverter}}" 
-                                        Padding="8" 
-                                        Margin="3">
-                                    <Border.GestureRecognizers>
-                                        <DragGestureRecognizer DragStarting="OnVariableDragStarting" />
-                                    </Border.GestureRecognizers>
-
-                                    <VerticalStackLayout Spacing="2">
-                                        <Label Text="{Binding Name}" 
-                                               TextColor="White" 
-                                               FontSize="12" 
-                                               FontAttributes="Bold" 
-                                               MaxLines="2" />
-                                        <Label Text="{Binding CurrentValue, StringFormat='{0:F1}'}" 
-                                               TextColor="{Binding Color, Converter={StaticResource SeriesColorConverter}}" 
-                                               FontSize="14" 
-                                               FontAttributes="Bold" />
-                                        <Label Text="{Binding Unit}" 
-                                               TextColor="Gray" 
-                                               FontSize="10" />
-                                    </VerticalStackLayout>
-                                </Border>
-                            </DataTemplate>
-                        </CollectionView.ItemTemplate>
-                    </CollectionView>
-                </ScrollView>
-            </Grid>
-        </Grid>
-    </Grid>
+				<CollectionView x:Name="VariableList"
+                                Grid.Row="1"
+                                ItemsSource="{Binding AvailableVariables}"
+                                SelectionMode="Single"
+                                SelectionChanged="OnVariableSelected">
+					<CollectionView.ItemTemplate>
+						<DataTemplate>
+							<Border BackgroundColor="#444"
+                                    StrokeThickness="1"
+                                    Stroke="Yellow"
+                                    Padding="8"
+                                    Margin="3">
+								<VerticalStackLayout Spacing="2">
+									<Label Text="{Binding Name}"
+                                           TextColor="White"
+                                           FontSize="12"
+                                           FontAttributes="Bold"
+                                           MaxLines="2" />
+									<Label Text="{Binding CurrentValue, StringFormat='{0:F1}'}"
+                                           TextColor="Yellow"
+                                           FontSize="14"
+                                           FontAttributes="Bold" />
+									<Label Text="{Binding Unit}"
+                                           TextColor="Gray"
+                                           FontSize="10" />
+								</VerticalStackLayout>
+							</Border>
+						</DataTemplate>
+					</CollectionView.ItemTemplate>
+				</CollectionView>
+			</Grid>
+		</Grid>
+	</Grid>
 </ContentPage>

@@ -1,4 +1,3 @@
-// FINAL TemperatureViewModel.cs
 using CommunityToolkit.Maui.Alerts;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
@@ -16,8 +15,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 
-// ... using directívy ostávajú nezmenené
-
 namespace HMI_TemperatureControl
 {
     public class WritableVariableWrapper
@@ -32,7 +29,7 @@ namespace HMI_TemperatureControl
         public TemperatureViewModel Parent { get; set; }
 
         public string Title { get; set; } = string.Empty;
-        public string YAxisUnit { get; set; } = "°C"; // Predvolená jednotka
+        public string YAxisUnit { get; set; } = "°C";
         public Dictionary<string, ObservableCollection<ObservableValue>> SeriesMap { get; set; } = new();
         public Dictionary<string, List<float>> FullDataMap { get; set; } = new();
         public Dictionary<string, string> LatestTextValues { get; set; } = new();
@@ -41,11 +38,10 @@ namespace HMI_TemperatureControl
         public ISeries[] TemperatureSeries =>
             SeriesMap.Select((kvp, index) =>
             {
-                // Nové: používame PLCConfig.GetVariableColor namiesto hash
                 var variable = Parent.AllVariables.FirstOrDefault(v => v.ID == kvp.Key);
                 var color = variable != null ? PLCConfig.GetVariableColor(variable) : PLCConfig.PresetColors[0];
                 var name = variable?.Name ?? kvp.Key;
-                
+
                 return new LineSeries<ObservableValue>
                 {
                     Values = kvp.Value,
@@ -64,7 +60,7 @@ namespace HMI_TemperatureControl
         {
             new Axis
             {
-                Name = YAxisUnit, // Namiesto fixnej "°C"
+                Name = YAxisUnit,
                 LabelsPaint = new SolidColorPaint(SKColors.White),
                 NamePaint = new SolidColorPaint(SKColors.White)
             }
@@ -132,7 +128,6 @@ namespace HMI_TemperatureControl
 
         public List<int> AvailableItemCounts { get; } = new() { 30, 50, 100, 200 };
 
-        // Zachováme starú paletu pre kompatibilitu, ale nepoužíva sa už
         public static readonly SKColor[] SeriesColors = new[]
         {
             SKColors.Yellow, SKColors.Red, SKColors.Green,
@@ -150,7 +145,6 @@ namespace HMI_TemperatureControl
             _unitId = config.ID;
             AllVariables = config.Variables.ToList();
 
-            // Priradiť unikátne farby všetkým premenným
             PLCConfig.AssignUniqueColors(AllVariables);
 
             Title = !string.IsNullOrEmpty(config.Name)
@@ -175,7 +169,7 @@ namespace HMI_TemperatureControl
                 {
                     Title = group.Name,
                     Parent = this,
-                    YAxisUnit = group.YAxisUnit // Nastaviť jednotku z konfigurácie
+                    YAxisUnit = group.YAxisUnit
                 };
 
                 foreach (var varId in group.VariableIDs)
@@ -225,7 +219,10 @@ namespace HMI_TemperatureControl
                     if (await Task.WhenAny(allTask, Task.Delay(1000)) == allTask)
                     {
                         foreach (var (id, val) in allTask.Result)
+                        {
                             newValues[id] = val;
+                            DataCacheService.UpdateValue(id, val); // <-- Ukladanie do cache!
+                        }
 
                         success = true;
                         IsConnectionDown = false;

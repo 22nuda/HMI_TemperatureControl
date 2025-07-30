@@ -1,14 +1,15 @@
 ﻿using Microsoft.Maui.Controls;
-using Microsoft.Maui.Controls.Shapes; // Pre RoundRectangle
+using Microsoft.Maui.Controls.Shapes;
 using System.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Microsoft.Maui.Storage;
-using System.Text.Json;
 using System.IO;
 using System;
 using System.Threading.Tasks;
-using System.Text; // Pre Encoding.UTF8
+using System.Text;
+using System.Text.Json;
+using Path = System.IO.Path;
 
 namespace HMI_TemperatureControl
 {
@@ -16,19 +17,17 @@ namespace HMI_TemperatureControl
     public partial class HMIPage : ContentPage, INotifyPropertyChanged
     {
         private string profileName = string.Empty;
-        private Profile? currentProfile;
         private string? schemaImageSource;
 
         public ObservableCollection<HMIVariableViewModel> AvailableVariables { get; set; } = new();
         public ObservableCollection<PlacedVariable> PlacedVariables { get; set; } = new();
 
-        private Random random = new Random();
+        private HMIVariableViewModel? selectedVariable = null;
 
         public HMIPage()
         {
             InitializeComponent();
             BindingContext = this;
-            SetupCanvasDropGesture();
         }
 
         public string ProfileName
@@ -57,68 +56,46 @@ namespace HMI_TemperatureControl
 
         private void LoadProfile(string name)
         {
-            currentProfile = ProfileManager.GetProfile(name);
-            if (currentProfile == null) return;
-
+            // Example: fake data for demo, replace with your loading logic if needed
             AvailableVariables.Clear();
 
-            // Nacitanie vsetkych premennych z profilu
-            foreach (var plc in currentProfile.PLCs)
+            for (int i = 1; i <= 5; i++)
             {
-                foreach (var variable in plc.Variables)
+                AvailableVariables.Add(new HMIVariableViewModel
                 {
-                    var vmVariable = new HMIVariableViewModel
-                    {
-                        Variable = variable,
-                        PLCConfig = plc,
-                        Name = variable.Name,
-                        Unit = variable.Unit,
-                        Color = PLCConfig.GetVariableColor(variable),
-                        CurrentValue = random.Next(200, 800) / 10.0f // Simulovane hodnoty
-                    };
-                    AvailableVariables.Add(vmVariable);
-                }
+                    Name = $"Var {i}",
+                    Unit = "C",
+                    Color = SkiaSharp.SKColors.Yellow,
+                    CurrentValue = 25 + i
+                });
             }
+
+            foreach (var pv in PlacedVariables)
+                SchemaCanvas.Children.Remove(pv.View);
+            PlacedVariables.Clear();
         }
 
-        private void SetupCanvasDropGesture()
+        private void OnVariableSelected(object sender, SelectionChangedEventArgs e)
         {
-            // Drop gesture pre canvas
-            var canvasDropGesture = new DropGestureRecognizer();
-            canvasDropGesture.Drop += OnCanvasDrop;
-            canvasDropGesture.AllowDrop = true;
-            SchemaCanvas.GestureRecognizers.Add(canvasDropGesture);
+            selectedVariable = e.CurrentSelection.FirstOrDefault() as HMIVariableViewModel;
         }
 
-        private void OnVariableDragStarting(object sender, DragStartingEventArgs e)
+        private void OnCanvasTapped(object sender, TappedEventArgs e)
         {
-            Console.WriteLine("Drag started!");
-            if (sender is Border border && border.BindingContext is HMIVariableViewModel variable)
+            if (selectedVariable == null) return;
+
+            var point = e.GetPosition(SchemaCanvas);
+            if (point.HasValue)
             {
-                e.Data.Properties.Add("Variable", variable);
-                e.Data.Text = variable.Name;
+                PlaceVariableOnCanvas(selectedVariable, point.Value.X, point.Value.Y);
             }
-        }
 
-        private void OnCanvasDrop(object sender, DropEventArgs e)
-        {
-            Console.WriteLine("Drop event received!");
-
-            if (e.Data.Properties.TryGetValue("Variable", out var variableObj) &&
-                variableObj is HMIVariableViewModel variable)
-            {
-                // Ziskaj poziciu drop-u
-                var dropPosition = e.GetPosition(SchemaCanvas);
-                if (dropPosition.HasValue)
-                {
-                    PlaceVariableOnCanvas(variable, dropPosition.Value.X, dropPosition.Value.Y);
-                }
-            }
+            selectedVariable = null;
+            VariableList.SelectedItem = null;
         }
 
         private void PlaceVariableOnCanvas(HMIVariableViewModel variable, double x, double y)
         {
-            // Vytvor vizualny element pre premennu
             var variableView = new Border
             {
                 BackgroundColor = Colors.Black.WithAlpha(0.8f),
@@ -151,6 +128,12 @@ namespace HMI_TemperatureControl
                 HorizontalOptions = LayoutOptions.Center
             };
 
+            variable.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == nameof(HMIVariableViewModel.CurrentValue))
+                    valueLabel.Text = $"{variable.CurrentValue:F1}";
+            };
+
             var unitLabel = new Label
             {
                 Text = variable.Unit,
@@ -164,7 +147,6 @@ namespace HMI_TemperatureControl
             stackLayout.Children.Add(unitLabel);
             variableView.Content = stackLayout;
 
-            // Pridaj gesture recognizers pre pohyb a sklovanie
             var panGesture = new PanGestureRecognizer();
             panGesture.PanUpdated += (s, e) => OnVariablePan(s, e, variableView);
             variableView.GestureRecognizers.Add(panGesture);
@@ -173,11 +155,9 @@ namespace HMI_TemperatureControl
             pinchGesture.PinchUpdated += (s, e) => OnVariablePinch(s, e, variableView);
             variableView.GestureRecognizers.Add(pinchGesture);
 
-            // Nastav poziciu a pridaj do canvas
             AbsoluteLayout.SetLayoutBounds(variableView, new Rect(x, y, AbsoluteLayout.AutoSize, AbsoluteLayout.AutoSize));
             SchemaCanvas.Children.Add(variableView);
 
-            // Ulozenie do kolekcie
             var placedVar = new PlacedVariable
             {
                 Variable = variable,
@@ -197,13 +177,11 @@ namespace HMI_TemperatureControl
                 var newX = bounds.X + e.TotalX;
                 var newY = bounds.Y + e.TotalY;
 
-                // Obmedzenie na canvas
                 newX = Math.Max(0, Math.Min(newX, SchemaCanvas.Width - variableView.Width));
                 newY = Math.Max(0, Math.Min(newY, SchemaCanvas.Height - variableView.Height));
 
                 AbsoluteLayout.SetLayoutBounds(variableView, new Rect(newX, newY, bounds.Width, bounds.Height));
 
-                // Aktualizuj v kolekcii
                 var placedVar = PlacedVariables.FirstOrDefault(pv => pv.View == variableView);
                 if (placedVar != null)
                 {
@@ -217,10 +195,9 @@ namespace HMI_TemperatureControl
         {
             if (e.Status == GestureStatus.Running)
             {
-                var scale = Math.Max(0.5, Math.Min(3.0, e.Scale)); // Obmedzenie skaly
+                var scale = Math.Max(0.5, Math.Min(3.0, e.Scale));
                 variableView.Scale = scale;
 
-                // Aktualizuj v kolekcii
                 var placedVar = PlacedVariables.FirstOrDefault(pv => pv.View == variableView);
                 if (placedVar != null)
                 {
@@ -235,34 +212,38 @@ namespace HMI_TemperatureControl
             {
                 var result = await FilePicker.Default.PickAsync(new PickOptions
                 {
-                    PickerTitle = "Vyberte obrazok schemy",
+                    PickerTitle = "Select schema image",
                     FileTypes = FilePickerFileType.Images
                 });
 
                 if (result != null)
                 {
-                    // Skopiruj subor do local storage
-                    var localFilePath = System.IO.Path.Combine(FileSystem.AppDataDirectory, "schema_" + result.FileName);
+                    var localFilePath = Path.Combine(FileSystem.AppDataDirectory, "schema_" + result.FileName);
 
                     using var sourceStream = await result.OpenReadAsync();
                     using var localStream = File.Create(localFilePath);
                     await sourceStream.CopyToAsync(localStream);
 
                     SchemaImageSource = localFilePath;
-                    await DisplayAlert("Uspesne", "Schema bola nahrata.", "OK");
+                    await DisplayAlert("Success", "Schema image loaded.", "OK");
                 }
             }
             catch (Exception ex)
             {
-                await DisplayAlert("Chyba", $"Nepodarilo sa nahrat schemu: {ex.Message}", "OK");
+                await DisplayAlert("Error", $"Failed to load schema: {ex.Message}", "OK");
             }
+        }
+
+        private async void OnBackClicked(object sender, EventArgs e)
+        {
+            await Shell.Current.GoToAsync("//MainPage");
         }
 
         private async void OnSaveLayoutClicked(object sender, EventArgs e)
         {
             try
             {
-                var layout = new HMILayout
+                var layout = new SavedLayout
                 {
                     ProfileName = ProfileName,
                     SchemaImagePath = SchemaImageSource,
@@ -276,15 +257,14 @@ namespace HMI_TemperatureControl
                 };
 
                 var json = JsonSerializer.Serialize(layout, new JsonSerializerOptions { WriteIndented = true });
-                var filePath = System.IO.Path.Combine(FileSystem.AppDataDirectory, $"hmi_layout_{ProfileName}.json");
-                // Zapis s UTF-8 encodingom
+                var filePath = Path.Combine(FileSystem.AppDataDirectory, $"hmi_layout_{ProfileName}.json");
                 await File.WriteAllTextAsync(filePath, json, Encoding.UTF8);
 
-                await DisplayAlert("Uspesne", "Layout bol ulozeny.", "OK");
+                await DisplayAlert("Success", "Layout saved.", "OK");
             }
             catch (Exception ex)
             {
-                await DisplayAlert("Chyba", $"Nepodarilo sa ulozit layout: {ex.Message}", "OK");
+                await DisplayAlert("Error", $"Failed to save layout: {ex.Message}", "OK");
             }
         }
 
@@ -292,29 +272,24 @@ namespace HMI_TemperatureControl
         {
             try
             {
-                var filePath = System.IO.Path.Combine(FileSystem.AppDataDirectory, $"hmi_layout_{ProfileName}.json");
+                var filePath = Path.Combine(FileSystem.AppDataDirectory, $"hmi_layout_{ProfileName}.json");
                 if (!File.Exists(filePath))
                 {
-                    await DisplayAlert("Info", "Ziadny ulozeny layout neexistuje.", "OK");
+                    await DisplayAlert("Info", "No layout found.", "OK");
                     return;
                 }
 
                 var json = await File.ReadAllTextAsync(filePath, Encoding.UTF8);
-                var layout = JsonSerializer.Deserialize<HMILayout>(json);
+                var layout = JsonSerializer.Deserialize<SavedLayout>(json);
 
                 if (layout != null)
                 {
-                    // Nacitaj schemu
                     SchemaImageSource = layout.SchemaImagePath;
 
-                    // Vymaz existujuce premenne
                     foreach (var pv in PlacedVariables)
-                    {
                         SchemaCanvas.Children.Remove(pv.View);
-                    }
                     PlacedVariables.Clear();
 
-                    // Obnov ulozene premenne
                     foreach (var savedVar in layout.PlacedVariables)
                     {
                         var variable = AvailableVariables.FirstOrDefault(v => v.Name == savedVar.VariableName);
@@ -330,24 +305,12 @@ namespace HMI_TemperatureControl
                         }
                     }
 
-                    await DisplayAlert("Uspesne", "Layout bol nacitany.", "OK");
+                    await DisplayAlert("Success", "Layout loaded.", "OK");
                 }
             }
             catch (Exception ex)
             {
-                await DisplayAlert("Chyba", $"Nepodarilo sa nacitat layout: {ex.Message}", "OK");
-            }
-        }
-
-        private async void OnBackClicked(object sender, EventArgs e)
-        {
-            if (!string.IsNullOrEmpty(profileName))
-            {
-                await Shell.Current.GoToAsync($"//MainPage?profile={Uri.EscapeDataString(profileName)}");
-            }
-            else
-            {
-                await Shell.Current.GoToAsync("//MainPage");
+                await DisplayAlert("Error", $"Failed to load layout: {ex.Message}", "OK");
             }
         }
 
@@ -358,15 +321,11 @@ namespace HMI_TemperatureControl
         }
     }
 
-    // Helper triedy
     public class HMIVariableViewModel : INotifyPropertyChanged
     {
-        public PLCVariable Variable { get; set; } = new();
-        public PLCConfig PLCConfig { get; set; } = new();
         public string Name { get; set; } = string.Empty;
         public string Unit { get; set; } = string.Empty;
         public SkiaSharp.SKColor Color { get; set; }
-
         private float currentValue;
         public float CurrentValue
         {
@@ -394,7 +353,7 @@ namespace HMI_TemperatureControl
         public Border View { get; set; } = new();
     }
 
-    public class HMILayout
+    public class SavedLayout
     {
         public string ProfileName { get; set; } = string.Empty;
         public string? SchemaImagePath { get; set; }

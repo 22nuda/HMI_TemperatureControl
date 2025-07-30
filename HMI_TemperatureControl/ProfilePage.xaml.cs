@@ -1,9 +1,12 @@
-﻿using Microsoft.Maui.Controls;
+﻿using System.IO;        // Pre File.Create, File.WriteAllTextAsync, atď.
+using System.Text;      // Pre Encoding.UTF8
+using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 
 namespace HMI_TemperatureControl
 {
@@ -320,18 +323,22 @@ namespace HMI_TemperatureControl
 
                     if (!string.IsNullOrWhiteSpace(variable.RegisterList))
                     {
-                        var parts = variable.RegisterList.Split(',', ';', ' ');
+                        var parts = variable.RegisterList.Split(new char[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
                         foreach (var p in parts)
                         {
-                            if (ushort.TryParse(p, out ushort addr))
+                            if (ushort.TryParse(p.Trim(), out ushort addr))
                                 variable.Registers.Add(addr);
                         }
                     }
 
+                    // Ak ID nie je vyplnené, vygeneruj ho
                     if (string.IsNullOrWhiteSpace(variable.ID))
                     {
                         variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N")[..6];
                     }
+                    
+                    // Debug output
+                    System.Diagnostics.Debug.WriteLine($"Variable '{variable.Name}' has ID '{variable.ID}' with {variable.Registers.Count} registers");
                 }
             }
         }
