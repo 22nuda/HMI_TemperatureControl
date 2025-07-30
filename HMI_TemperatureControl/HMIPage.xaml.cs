@@ -12,6 +12,7 @@ using System.Text.Json;
 using Path = System.IO.Path;
 
 
+
 namespace HMI_TemperatureControl
 {
     [QueryProperty(nameof(ProfileName), "profile")]
