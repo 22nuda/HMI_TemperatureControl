@@ -7,6 +7,7 @@
              x:Name="MainPageRef"
              BackgroundColor="Black">
 
+    
     <ContentPage.Resources>
         <ResourceDictionary>
             <local:SeriesColorConverter x:Key="SeriesColorConverter" />
