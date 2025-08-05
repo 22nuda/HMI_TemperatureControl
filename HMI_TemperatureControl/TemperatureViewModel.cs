@@ -216,7 +216,7 @@ namespace HMI_TemperatureControl
                     }).ToArray();
 
                     var allTask = Task.WhenAll(tasks);
-                    if (await Task.WhenAny(allTask, Task.Delay(1000)) == allTask)
+                    if (await Task.WhenAny(allTask, Task.Delay(5000)) == allTask)
                     {
                         foreach (var (id, val) in allTask.Result)
                         {
@@ -229,7 +229,7 @@ namespace HMI_TemperatureControl
                     }
                     else
                     {
-                        Debug.WriteLine("[TIMEOUT] Čítanie údajov z PLC");
+                        Debug.WriteLine("[TIMEOUT] Čítanie údajov z PLC - timeout 5 sekúnd");
                         _modbusClient.Disconnect();
                         IsConnectionDown = true;
                     }

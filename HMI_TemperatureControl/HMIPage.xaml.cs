@@ -13,6 +13,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Collections.Generic;
 using Path = System.IO.Path;
+#if WINDOWS
+using Microsoft.UI.Xaml.Input; // Add this at the top if not present
+#endif
 
 namespace HMI_TemperatureControl
 {
@@ -327,10 +330,34 @@ namespace HMI_TemperatureControl
             doubleTapGesture.Tapped += (s, e) => OnVariableDoubleClicked(s, e, variableView);
             variableView.GestureRecognizers.Add(doubleTapGesture);
 
-            // Add right-click/long press for context menu - simplified to avoid GetPointerPoint issue
-            var longPressGesture = new TapGestureRecognizer();
-            longPressGesture.Tapped += async (s, e) => await ShowVariableContextMenu(variableView);
-            variableView.GestureRecognizers.Add(longPressGesture);
+            // Enhanced context menu for desktop - right-click support
+            var rightClickGesture = new TapGestureRecognizer();
+            rightClickGesture.Tapped += async (s, e) => await ShowVariableContextMenu(variableView);
+            variableView.GestureRecognizers.Add(rightClickGesture);
+
+#if WINDOWS
+            // Add pointer events for Windows desktop
+            variableView.HandlerChanged += (s, e) =>
+            {
+                if (variableView.Handler?.PlatformView is Microsoft.UI.Xaml.FrameworkElement platformView)
+                {
+                    platformView.PointerWheelChanged += (sender, args) =>
+                    {
+                        // Use args.MouseWheelDelta property is not available.
+                        // Instead, use args.GetCurrentPoint and check Properties.MouseWheelDelta
+                        var pointerPoint = args.GetCurrentPoint(platformView);
+                        var delta = pointerPoint.Properties.MouseWheelDelta;
+                        var isCtrlPressed = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+                        if (isCtrlPressed)
+                        {
+                            OnVariableMouseWheelResize(variableView, delta);
+                            args.Handled = true;
+                        }
+                    };
+                }
+            };
+#endif
 
             AbsoluteLayout.SetLayoutBounds(variableView, new Rect(x, y, AbsoluteLayout.AutoSize, AbsoluteLayout.AutoSize));
             SchemaCanvas.Children.Add(variableView);
@@ -765,5 +792,23 @@ namespace HMI_TemperatureControl
                 await DisplayAlert("Variables Cleared", "All variables have been removed from the schema.", "OK");
             }
         }
+
+#if WINDOWS
+        private void OnVariableMouseWheelResize(Border variableView, int delta)
+        {
+            var placedVar = PlacedVariables.FirstOrDefault(pv => pv.View == variableView);
+            if (placedVar == null) return;
+
+            // Calculate scale change based on wheel delta
+            var scaleChange = delta > 0 ? 0.1 : -0.1;
+            var newScale = Math.Max(0.5, Math.Min(3.0, placedVar.Scale + scaleChange));
+            
+            // Apply the new scale
+            variableView.Scale = newScale;
+            placedVar.Scale = newScale;
+            
+            System.Diagnostics.Debug.WriteLine($"[HMI] Mouse wheel resized variable '{placedVar.Variable.Name}' to {placedVar.Scale:F2}");
+        }
+#endif
     }
 }
