@@ -272,6 +272,7 @@ namespace HMI_TemperatureControl
                         UpdateTextValues(graph);
                     }
 
+
                     LastTimestamp = DateTime.Now.ToString("HH:mm:ss dd.MM.yyyy");
                 });
 
