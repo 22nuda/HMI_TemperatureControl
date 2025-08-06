@@ -2,6 +2,7 @@
 using LiveChartsCore.SkiaSharpView.Maui;
 using SkiaSharp.Views.Maui.Controls.Hosting;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace HMI_TemperatureControl
 {
@@ -24,8 +25,17 @@ namespace HMI_TemperatureControl
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                 });
 
-            // Registrácia background service pre aktualizáciu cache
-            builder.Services.AddSingleton<IHostedService, BackgroundDataService>();
+            // Configure logging
+            builder.Logging.AddDebug();
+            builder.Logging.SetMinimumLevel(LogLevel.Information);
+
+            // Register services as singletons for global state management
+            builder.Services.AddSingleton<IConnectionManager, ConnectionManager>();
+            
+            // Register BackgroundDataService as singleton and manually start it
+            builder.Services.AddSingleton<BackgroundDataService>();
+            builder.Services.AddHostedService<BackgroundDataService>(provider => 
+                provider.GetRequiredService<BackgroundDataService>());
 
             return builder.Build();
         }

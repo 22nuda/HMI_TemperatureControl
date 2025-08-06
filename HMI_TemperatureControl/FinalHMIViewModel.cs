@@ -132,19 +132,13 @@ namespace HMI_TemperatureControl
 
         public FinalHMIViewModel()
         {
-            InitializeCommands();
-            InitializeAvailableComponents();
-            
-            // Simulujeme pripojenie
-            UpdateConnectionStatus();
-        }
-
-        private void InitializeCommands()
-        {
             AddComponentCommand = new Command(OnAddComponent);
             AddComponentToCanvasCommand = new Command<HMIComponentType>(OnAddComponentToCanvas);
             SelectComponentCommand = new Command<HMIComponent>(OnSelectComponent);
             DeleteComponentCommand = new Command<HMIComponent>(OnDeleteComponent);
+
+            InitializeAvailableComponents();
+            UpdateConnectionStatus();
         }
 
         private void InitializeAvailableComponents()
@@ -175,19 +169,20 @@ namespace HMI_TemperatureControl
                     component.GraphData = CreateSampleGraphData();
                     break;
                 case "Value":
-                    component.ValueData = new HMIValueData 
-                    { 
-                        Name = "Teplota 1", 
-                        Value = 75.5f, 
-                        Unit = "°C" 
+                    component.ValueData = new HMIValueData
+                    {
+                        Name = "Teplota 1",
+                        Value = 75.5f,
+                        Unit = "°C"
                     };
                     break;
                 case "Control":
-                    component.ControlData = new HMIControlData 
-                    { 
-                        Name = "Referenèná teplota",
-                        WriteCommand = new Command(() => WriteValue(component.ControlData))
+                    var controlData = new HMIControlData
+                    {
+                        Name = "Referenèná teplota"
                     };
+                    controlData.WriteCommand = new Command(() => WriteValue(controlData));
+                    component.ControlData = controlData;
                     break;
             }
 
@@ -196,11 +191,8 @@ namespace HMI_TemperatureControl
 
         private void OnSelectComponent(HMIComponent component)
         {
-            // Odznaèíme všetky ostatné
             foreach (var comp in CanvasComponents)
                 comp.IsSelected = false;
-
-            // Oznaèíme vybraný
             component.IsSelected = true;
         }
 
@@ -211,54 +203,160 @@ namespace HMI_TemperatureControl
 
         public void UpdateComponentPosition(HMIComponent component, double totalX, double totalY, GestureStatus status)
         {
+            if (component == null) return;
+            
             if (status == GestureStatus.Running)
             {
                 var currentMargin = component.Position;
+                // Add boundary limits to prevent components from being positioned off-screen
+                double maxX = 1000; // Adjust based on your canvas size
+                double maxY = 1000; // Adjust based on your canvas size
+                
                 component.Position = new Thickness(
-                    Math.Max(0, currentMargin.Left + totalX),
-                    Math.Max(0, currentMargin.Top + totalY),
+                    Math.Clamp(currentMargin.Left + totalX, 0, maxX),
+                    Math.Clamp(currentMargin.Top + totalY, 0, maxY),
                     0, 0);
             }
         }
 
         private GraphViewModel CreateSampleGraphData()
         {
+            var dummyConfig = new PLCConfig
+            {
+                Name = "Sample PLC",
+                IP = "127.0.0.1",
+                Port = 502,
+                ID = 1
+            };
+            dummyConfig.Variables.Add(new PLCVariable
+            {
+                Name = "Sample Variable",
+                ID = "sample",
+                Unit = "°C",
+                RegisterList = "1",
+                ColorIndex = 0
+            });
+
+            // Create a mock connection manager instead of passing null
+            int dummyIndex = 0;
+            var mockConnectionManager = new MockConnectionManager();
+            
+            var parent = new TemperatureViewModel(dummyConfig, dummyIndex, mockConnectionManager);
+
             var graph = new GraphViewModel
             {
+                Parent = parent, // Required property set in initializer
                 Title = "Ukážkový graf",
                 YAxisUnit = "°C"
             };
 
-            // Pridáme ukážkové dáta
             var seriesData = new System.Collections.ObjectModel.ObservableCollection<LiveChartsCore.Defaults.ObservableValue>();
             for (int i = 0; i < 20; i++)
             {
                 seriesData.Add(new LiveChartsCore.Defaults.ObservableValue(50 + Math.Sin(i * 0.3) * 20));
             }
+
+            try
+            {
+                // Ensure SeriesMap is initialized before using
+                if (graph.SeriesMap == null)
+                    graph.SeriesMap = new Dictionary<string, ObservableCollection<LiveChartsCore.Defaults.ObservableValue>>();
+                
+                graph.SeriesMap["sample"] = seriesData;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error initializing graph data: {ex.Message}");
+                // Fallback to empty data if needed
+                graph.SeriesMap = new Dictionary<string, ObservableCollection<LiveChartsCore.Defaults.ObservableValue>>
+                {
+                    ["sample"] = new ObservableCollection<LiveChartsCore.Defaults.ObservableValue>()
+                };
+            }
             
-            graph.SeriesMap["sample"] = seriesData;
             return graph;
         }
 
         private void WriteValue(HMIControlData controlData)
         {
-            // Tu by ste implementovali zápis do PLC
+            if (controlData == null) return;
+            
+            if (string.IsNullOrWhiteSpace(controlData.InputValue))
+            {
+                var currentPage = GetCurrentPage();
+                currentPage?.DisplayAlert("Chyba", "Zadajte platnú hodnotu", "OK");
+                return;
+            }
+            
             if (float.TryParse(controlData.InputValue, out float value))
             {
-                // Simulácia zápisu
-                Microsoft.Maui.Controls.Application.Current?.MainPage?.DisplayAlert("Zápis", 
-                    $"Zapísaná hodnota: {value:F1}", "OK");
+                // Add range validation if needed
+                if (value < 0 || value > 150) // Example range limits
+                {
+                    var currentPage = GetCurrentPage();
+                    currentPage?.DisplayAlert("Chyba", "Hodnota musí by medzi 0 a 150", "OK");
+                    return;
+                }
+                
+                var currentPage = GetCurrentPage();
+                currentPage?.DisplayAlert("Zápis", $"Zapísaná hodnota: {value:F1}", "OK");
+                
+                // Here you would typically send the value to your device
+            }
+            else
+            {
+                var currentPage = GetCurrentPage();
+                currentPage?.DisplayAlert("Chyba", "Neplatný formát hodnoty", "OK");
             }
         }
 
-        private void UpdateConnectionStatus()
+        private Page? GetCurrentPage()
         {
-            // Tu môžete pripoji skutoèný stav pripojenia z vašich ModbusClient inštancií
-            ConnectionStatus = "Pripojené";
-            ConnectionStatusColor = Colors.LightGreen;
+            var application = Microsoft.Maui.Controls.Application.Current;
+            if (application?.Windows?.Count > 0)
+            {
+                var window = application.Windows[0];
+                return window?.Page;
+            }
+            return null;
+        }
+
+        private async void UpdateConnectionStatus()
+        {
+            try
+            {
+                // Simulate a connection check in a real app
+                // In production, you would check your actual connection
+                await Task.Delay(100); // Simulate network operation
+                
+                bool isConnected = true; // Replace with actual connection check
+                
+                ConnectionStatus = isConnected ? "Pripojené" : "Odpojené";
+                ConnectionStatusColor = isConnected ? Colors.LightGreen : Colors.Red;
+            }
+            catch (Exception ex)
+            {
+                ConnectionStatus = "Chyba pripojenia";
+                ConnectionStatusColor = Colors.Orange;
+                System.Diagnostics.Debug.WriteLine($"Connection error: {ex.Message}");
+            }
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
         protected void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    // Add this class to your project
+    public class MockConnectionManager : IConnectionManager
+    {
+        public Task<ModbusClient> GetOrCreateConnectionAsync(string connectionKey, PLCConfig config)
+            => Task.FromResult(new ModbusClient());
+            
+        public void ReleaseConnection(string connectionKey) { }
+        
+        public bool IsConnected(string connectionKey) => false;
+        
+        public IEnumerable<(string Key, bool Connected, string Info)> GetAllConnectionStates()
+            => Enumerable.Empty<(string, bool, string)>();
     }
 }
