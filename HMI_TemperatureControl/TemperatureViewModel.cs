@@ -80,6 +80,8 @@ namespace HMI_TemperatureControl
         private string _lastTimestamp = string.Empty;
         private int _displayedItemCount = 60;
 
+        private bool _lastConnectionState = true;
+
         public List<PLCVariable> AllVariables { get; private set; } = new();
 
         public string Title { get; private set; } = string.Empty;
@@ -152,6 +154,9 @@ namespace HMI_TemperatureControl
                 ? $"{config.Name} ({config.IP})"
                 : $"PLC {index + 1} ({config.IP})";
 
+            // Subscribe to connection status changes
+            _modbusClient.ConnectionStatusChanged += OnConnectionStatusChanged;
+
             foreach (var variable in config.Variables)
             {
                 if (variable.IsWritable)
@@ -192,13 +197,30 @@ namespace HMI_TemperatureControl
 
         private async Task TemperatureLoopAsync(List<PLCVariable> variables, CancellationToken token)
         {
-            try { await _modbusClient.ConnectAsync(_ipAddress, _port, _unitId); } catch { }
+            Debug.WriteLine($"[PLC {_ipAddress}] Starting temperature loop with {variables.Count} variables");
+            
+            // Initial connection with proper error handling
+            try 
+            { 
+                await _modbusClient.ConnectAsync(_ipAddress, _port, _unitId);
+                Debug.WriteLine($"[PLC {_ipAddress}] Initial connection successful");
+            } 
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[PLC {_ipAddress}] Initial connection failed: {ex.Message}");
+            }
 
             while (!token.IsCancellationRequested)
             {
+                Debug.WriteLine($"[PLC {_ipAddress}] Loop iteration - Connected: {_modbusClient.IsConnected}");
+                
+                // Only proceed if connected
                 if (!_modbusClient.IsConnected)
                 {
-                    try { await _modbusClient.ConnectAsync(_ipAddress, _port, _unitId); } catch { }
+                    Debug.WriteLine($"[PLC {_ipAddress}] Not connected, waiting...");
+                    IsConnectionDown = true;
+                    try { await Task.Delay(2000, token); } catch { break; }
+                    continue;
                 }
 
                 bool success = false;
@@ -206,79 +228,94 @@ namespace HMI_TemperatureControl
 
                 try
                 {
+                    Debug.WriteLine($"[PLC {_ipAddress}] Starting read operations for {variables.Count} variables");
+                    
                     var tasks = variables.Select(async v =>
                     {
                         if (v.Registers.Count >= 2)
                         {
+                            Debug.WriteLine($"[PLC {_ipAddress}] Reading variable {v.Name} from register {v.Registers[0]}");
                             float val = await _modbusClient.ReadTemperatureFloatAsync(v.Registers[0]);
+                            Debug.WriteLine($"[PLC {_ipAddress}] Variable {v.Name} = {val:F2}");
                             return (v.ID, val);
                         }
+                        Debug.WriteLine($"[PLC {_ipAddress}] Skipping variable {v.Name} - insufficient registers");
                         return (v.ID, float.NaN);
                     }).ToArray();
 
                     var allTask = Task.WhenAll(tasks);
-                    if (await Task.WhenAny(allTask, Task.Delay(5000)) == allTask)
+                    if (await Task.WhenAny(allTask, Task.Delay(3000)) == allTask)
                     {
                         foreach (var (id, val) in allTask.Result)
                         {
-                            newValues[id] = val;
-                            DataCacheService.UpdateValue(id, val); // <-- Ukladanie do cache!
+                            if (!float.IsNaN(val))
+                            {
+                                newValues[id] = val;
+                                DataCacheService.UpdateValue(id, val);
+                                Debug.WriteLine($"[PLC {_ipAddress}] Updated cache: {id} = {val:F2}");
+                            }
                         }
 
                         success = true;
                         IsConnectionDown = false;
+                        Debug.WriteLine($"[PLC {_ipAddress}] Read cycle completed successfully - {newValues.Count} values updated");
                     }
                     else
                     {
-                        Debug.WriteLine("[TIMEOUT] Čítanie údajov z PLC - timeout 5 sekúnd");
-                        _modbusClient.Disconnect();
+                        Debug.WriteLine($"[PLC {_ipAddress}] Read timeout - will rely on auto-reconnection");
                         IsConnectionDown = true;
                     }
                 }
                 catch (Exception ex)
                 {
-                    Debug.WriteLine($"[Modbus ERROR] {ex.Message}");
-                    _modbusClient.Disconnect();
+                    Debug.WriteLine($"[PLC {_ipAddress}] Read error: {ex.Message}");
+                    Debug.WriteLine($"[PLC {_ipAddress}] Stack trace: {ex.StackTrace}");
                     IsConnectionDown = true;
                 }
 
-                if (!success)
+                // Update UI if successful
+                if (success && newValues.Count > 0)
                 {
-                    try { await Task.Delay(1000, token); } catch { break; }
-                    continue;
-                }
-
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    foreach (var graph in Graphs)
+                    Debug.WriteLine($"[PLC {_ipAddress}] Updating UI with {newValues.Count} values");
+                    
+                    MainThread.BeginInvokeOnMainThread(() =>
                     {
-                        foreach (var key in graph.SeriesMap.Keys)
+                        foreach (var graph in Graphs)
                         {
-                            if (newValues.TryGetValue(key, out float value))
+                            foreach (var key in graph.SeriesMap.Keys)
                             {
-                                if (!graph.FullDataMap.ContainsKey(key))
-                                    graph.FullDataMap[key] = new List<float>();
+                                if (newValues.TryGetValue(key, out float value))
+                                {
+                                    if (!graph.FullDataMap.ContainsKey(key))
+                                        graph.FullDataMap[key] = new List<float>();
 
-                                graph.FullDataMap[key].Add(value);
-                                if (graph.FullDataMap[key].Count > 1000)
-                                    graph.FullDataMap[key].RemoveAt(0);
+                                    graph.FullDataMap[key].Add(value);
+                                    if (graph.FullDataMap[key].Count > 1000)
+                                        graph.FullDataMap[key].RemoveAt(0);
 
-                                var name = AllVariables.FirstOrDefault(v => v.ID == key)?.Name ?? key;
-                                if (graph.LatestTextValues.ContainsKey(key))
-                                    graph.LatestTextValues[key] = $"{name}: {value:0.00}";
+                                    var name = AllVariables.FirstOrDefault(v => v.ID == key)?.Name ?? key;
+                                    if (graph.LatestTextValues.ContainsKey(key))
+                                        graph.LatestTextValues[key] = $"{name}: {value:0.00}";
+                                }
                             }
+
+                            UpdateChartSeries(graph);
+                            UpdateTextValues(graph);
                         }
 
-                        UpdateChartSeries(graph);
-                        UpdateTextValues(graph);
-                    }
-
-
-                    LastTimestamp = DateTime.Now.ToString("HH:mm:ss dd.MM.yyyy");
-                });
+                        LastTimestamp = DateTime.Now.ToString("HH:mm:ss dd.MM.yyyy");
+                        Debug.WriteLine($"[PLC {_ipAddress}] UI updated at {LastTimestamp}");
+                    });
+                }
+                else if (success)
+                {
+                    Debug.WriteLine($"[PLC {_ipAddress}] Read successful but no valid values to update");
+                }
 
                 try { await Task.Delay(1000, token); } catch { break; }
             }
+            
+            Debug.WriteLine($"[PLC {_ipAddress}] Temperature loop ended");
         }
 
         private void UpdateTextValues(GraphViewModel graph)
@@ -317,6 +354,27 @@ namespace HMI_TemperatureControl
             }
         }
 
+        private async void OnConnectionStatusChanged(bool isConnected)
+        {
+            MainThread.BeginInvokeOnMainThread(async () =>
+            {
+                if (!isConnected && _lastConnectionState)
+                {
+                    // PLC disconnected
+                    await NotificationService.ShowPLCDisconnectedAsync(Title);
+                    IsConnectionDown = true;
+                }
+                else if (isConnected && !_lastConnectionState)
+                {
+                    // PLC reconnected
+                    await NotificationService.ShowPLCReconnectedAsync(Title);
+                    IsConnectionDown = false;
+                }
+
+                _lastConnectionState = isConnected;
+            });
+        }
+
         protected void OnPropertyChanged(string name) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
@@ -330,6 +388,11 @@ namespace HMI_TemperatureControl
 
             try
             {
+                // Unsubscribe from events
+                if (_modbusClient != null)
+                {
+                    _modbusClient.ConnectionStatusChanged -= OnConnectionStatusChanged;
+                }
                 _modbusClient?.Dispose(); // Now properly disposes resources
             }
             catch { /* Ignore disposal exceptions */ }

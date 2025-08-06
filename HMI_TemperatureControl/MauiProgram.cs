@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.Maui;
 using LiveChartsCore.SkiaSharpView.Maui;
 using SkiaSharp.Views.Maui.Controls.Hosting;
+using Microsoft.Extensions.Hosting;
 
 namespace HMI_TemperatureControl
 {
@@ -23,7 +24,8 @@ namespace HMI_TemperatureControl
                     fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
                 });
 
-            // (Removed singleton registrations for ModbusClient/TemperatureViewModel since multiple instances are used per profile)
+            // Registrácia background service pre aktualizáciu cache
+            builder.Services.AddSingleton<IHostedService, BackgroundDataService>();
 
             return builder.Build();
         }

@@ -1,67 +1,46 @@
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 
 namespace HMI_TemperatureControl
 {
-    // Thread-safe singleton pre cacheovanie posledn˝ch hodnÙt veliËÌn podæa ID
     public static class DataCacheService
     {
-        // Pouûijeme ConcurrentDictionary pre thread safety
-        private static readonly ConcurrentDictionary<string, float> _values = new();
-        private static readonly ConcurrentDictionary<string, DateTime> _timestamps = new();
-        private static readonly object _eventLock = new object();
-
-        // Event pre observer pattern (UI vie refreshn˙ù pri zmene)
+        private static readonly ConcurrentDictionary<string, (float Value, DateTime Timestamp)> _cache = new();
+        
         public static event Action<string, float, DateTime>? ValueChanged;
 
-        // UloûÌ hodnotu + timestamp
         public static void UpdateValue(string variableId, float value)
         {
-            if (string.IsNullOrWhiteSpace(variableId)) return;
-            
             var timestamp = DateTime.Now;
-            _values[variableId] = value;
-            _timestamps[variableId] = timestamp;
-
-            // Thread-safe event invocation
-            lock (_eventLock)
-            {
-                ValueChanged?.Invoke(variableId, value, timestamp);
-            }
+            _cache.AddOrUpdate(variableId, (value, timestamp), (key, old) => (value, timestamp));
+            
+            System.Diagnostics.Debug.WriteLine($"[DataCache] Updated {variableId} = {value:F2} at {timestamp:HH:mm:ss}");
+            
+            ValueChanged?.Invoke(variableId, value, timestamp);
         }
 
-        // ZÌska posledn˙ hodnotu, ak existuje
         public static bool TryGetValue(string variableId, out float value)
         {
-            value = 0f;
-            return !string.IsNullOrWhiteSpace(variableId) && _values.TryGetValue(variableId, out value);
+            if (_cache.TryGetValue(variableId, out var cached))
+            {
+                value = cached.Value;
+                return true;
+            }
+            value = 0;
+            return false;
         }
 
-        // ZÌska posledn˝ timestamp pre dan˙ veliËinu
-        public static DateTime? GetTimestamp(string variableId)
+        public static bool TryGetValue(string variableId, out float value, out DateTime timestamp)
         {
-            if (string.IsNullOrWhiteSpace(variableId)) return null;
-            return _timestamps.TryGetValue(variableId, out var ts) ? ts : null;
+            if (_cache.TryGetValue(variableId, out var cached))
+            {
+                value = cached.Value;
+                timestamp = cached.Timestamp;
+                return true;
+            }
+            value = 0;
+            timestamp = default;
+            return false;
         }
-
-        // VyËistÌ vöetky hodnoty
-        public static void Clear()
-        {
-            _values.Clear();
-            _timestamps.Clear();
-        }
-
-        // Odstr·ni konkrÈtnu premenn˙ z cache
-        public static void RemoveVariable(string variableId)
-        {
-            if (string.IsNullOrWhiteSpace(variableId)) return;
-            _values.TryRemove(variableId, out _);
-            _timestamps.TryRemove(variableId, out _);
-        }
-
-        // Debug info
-        public static int CachedVariablesCount => _values.Count;
-        public static IEnumerable<string> GetCachedVariableIds() => _values.Keys;
     }
 }

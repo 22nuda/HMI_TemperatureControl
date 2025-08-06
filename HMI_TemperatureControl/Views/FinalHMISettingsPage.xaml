@@ -1,0 +1,185 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="HMI_TemperatureControl.Views.FinalHMISettingsPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             Title="HMI Settings"
+             BackgroundColor="#1e1e1e">
+
+    <ScrollView>
+        <Grid Margin="20" RowSpacing="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Border Grid.Row="0" BackgroundColor="#2d2d30" Stroke="#3f3f46" StrokeThickness="1" Padding="15">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0" Text="← Back" 
+                            Command="{Binding BackCommand}"
+                            BackgroundColor="#555" TextColor="White" 
+                            Margin="0,0,10,0" />
+
+                    <Label Grid.Column="1" Text="HMI Dashboard Settings" 
+                           FontSize="18" FontAttributes="Bold" 
+                           TextColor="White" 
+                           VerticalOptions="Center" />
+
+                    <Button Grid.Column="2" Text="💾 Save" 
+                            Command="{Binding SaveCommand}"
+                            BackgroundColor="#228B22" TextColor="White" />
+                </Grid>
+            </Border>
+
+            <!-- Schema Image Section -->
+            <Border Grid.Row="1" BackgroundColor="#2A2A2A" Stroke="Gray" StrokeThickness="1" Padding="15">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="🖼️ Schema Image" 
+                           TextColor="White" FontSize="16" FontAttributes="Bold" />
+
+                    <Label Text="Current Schema:" TextColor="LightGray" FontSize="12" />
+                    <Label Text="{Binding CurrentSchemaPath}" 
+                           TextColor="Yellow" FontSize="11" 
+                           MaxLines="2" LineBreakMode="TailTruncation" />
+
+                    <Button Text="📁 Browse Schema Image" 
+                            Command="{Binding BrowseSchemaCommand}"
+                            BackgroundColor="#007acc" TextColor="White" />
+
+                    <Button Text="🗑️ Remove Schema" 
+                            Command="{Binding RemoveSchemaCommand}"
+                            BackgroundColor="#cc3300" TextColor="White" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Profile Loading Section -->
+            <Border Grid.Row="2" BackgroundColor="#2A2A2A" Stroke="Gray" StrokeThickness="1" Padding="15">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="📋 Profile Management" 
+                           TextColor="White" FontSize="16" FontAttributes="Bold" />
+
+                    <Label Text="Current Profile:" TextColor="LightGray" FontSize="12" />
+                    <Label Text="{Binding CurrentProfileName}" 
+                           TextColor="Yellow" FontSize="14" FontAttributes="Bold" />
+
+                    <Button Text="📂 Load JSON Profile" 
+                            Command="{Binding LoadProfileCommand}"
+                            BackgroundColor="#007acc" TextColor="White" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Picker Grid.Column="0" 
+                                ItemsSource="{Binding AvailableProfiles}"
+                                SelectedItem="{Binding SelectedProfileName}"
+                                TextColor="White" 
+                                BackgroundColor="#333"
+                                Title="Select Existing Profile" />
+
+                        <Button Grid.Column="1" Text="✓" 
+                                Command="{Binding SelectProfileCommand}"
+                                BackgroundColor="#228B22" TextColor="White" 
+                                Margin="5,0,0,0" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Graph Templates Section -->
+            <Border Grid.Row="3" BackgroundColor="#2A2A2A" Stroke="Gray" StrokeThickness="1" Padding="15">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="📊 Graph Templates" 
+                           TextColor="White" FontSize="16" FontAttributes="Bold" />
+
+                    <Label Text="Available Graph Groups from Profile:" 
+                           TextColor="LightGray" FontSize="12" />
+
+                    <CollectionView ItemsSource="{Binding AvailableGraphGroups}" 
+                                    SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border BackgroundColor="#444" 
+                                        StrokeThickness="1" Stroke="Gray" 
+                                        Padding="10" Margin="0,2">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                            <Label Text="{Binding Name}" 
+                                                   TextColor="White" FontSize="14" FontAttributes="Bold" />
+                                            <Label Text="{Binding YAxisUnit, StringFormat='Unit: {0}'}" 
+                                                   TextColor="LightGray" FontSize="10" />
+                                            <Label Text="{Binding VariableCount, StringFormat='Variables: {0}'}" 
+                                                   TextColor="LightGray" FontSize="10" />
+                                        </VerticalStackLayout>
+
+                                        <Button Grid.Column="1" Text="+ Add Graph" 
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddGraphTemplateCommand}"
+                                                CommandParameter="{Binding}"
+                                                BackgroundColor="#007acc" TextColor="White" 
+                                                FontSize="12" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Layout Management Section -->
+            <Border Grid.Row="4" BackgroundColor="#2A2A2A" Stroke="Gray" StrokeThickness="1" Padding="15">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="🎨 Layout Management" 
+                           TextColor="White" FontSize="16" FontAttributes="Bold" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0" Text="💾 Export Layout" 
+                                Command="{Binding ExportLayoutCommand}"
+                                BackgroundColor="#228B22" TextColor="White" 
+                                Margin="0,0,5,0" />
+
+                        <Button Grid.Column="1" Text="📂 Import Layout" 
+                                Command="{Binding ImportLayoutCommand}"
+                                BackgroundColor="#007acc" TextColor="White" 
+                                Margin="5,0,0,0" />
+                    </Grid>
+
+                    <Button Text="🗑️ Clear All Elements" 
+                            Command="{Binding ClearLayoutCommand}"
+                            BackgroundColor="#cc3300" TextColor="White" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Settings Summary -->
+            <Border Grid.Row="5" BackgroundColor="#333" Stroke="Gray" StrokeThickness="1" Padding="15">
+                <VerticalStackLayout Spacing="5">
+                    <Label Text="📈 Current Status" 
+                           TextColor="White" FontSize="14" FontAttributes="Bold" />
+                    <Label Text="{Binding StatusSummary}" 
+                           TextColor="LightGray" FontSize="11" 
+                           MaxLines="5" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </ScrollView>
+</ContentPage>

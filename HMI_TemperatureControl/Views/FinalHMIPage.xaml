@@ -1,0 +1,226 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="HMI_TemperatureControl.Views.FinalHMIPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.Maui;assembly=LiveChartsCore.SkiaSharpView.Maui"
+             Title="HMI Dashboard - Final View"
+             BackgroundColor="#1e1e1e">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Enhanced Header -->
+        <Border Grid.Row="0" BackgroundColor="#2d2d30" Stroke="#3f3f46" StrokeThickness="1" Margin="5">
+            <Grid Padding="15">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0" Text="← Back" 
+                        Command="{Binding BackCommand}"
+                        BackgroundColor="#555" TextColor="White" 
+                        Margin="0,0,10,0" />
+
+                <StackLayout Grid.Column="1" Orientation="Vertical">
+                    <Label Text="{Binding Title}" 
+                           FontSize="18" FontAttributes="Bold" 
+                           TextColor="White" />
+                    <Label Text="{Binding ProfileName, StringFormat='Profile: {0}'}" 
+                           FontSize="12" 
+                           TextColor="LightGray" />
+                </StackLayout>
+
+                <StackLayout Grid.Column="2" Orientation="Vertical" Margin="10,0">
+                    <Label Text="{Binding ConnectionStatus}" 
+                           FontSize="12" FontAttributes="Bold"
+                           TextColor="{Binding ConnectionStatusColor}" />
+                    <Label Text="Connection Status"
+                           FontSize="8"
+                           TextColor="Gray" />
+                </StackLayout>
+
+                <Button Grid.Column="3" Text="📝 Edit Mode"
+                        Command="{Binding ToggleEditModeCommand}"
+                        BackgroundColor="{Binding EditModeBackgroundColor}" 
+                        TextColor="White" Margin="5,0" />
+
+                <Button Grid.Column="4" Text="💾 Save Layout"
+                        Command="{Binding SaveLayoutCommand}"
+                        BackgroundColor="#228B22" TextColor="White" 
+                        Margin="5,0" />
+
+                <Button Grid.Column="5" Text="⚙ Settings"
+                        Command="{Binding SettingsCommand}"
+                        BackgroundColor="#007acc" TextColor="White" />
+            </Grid>
+        </Border>
+
+        <!-- Enhanced Main content area -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding CanvasWidth}" />
+                <ColumnDefinition Width="{Binding ComponentPanelWidth}" />
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Enhanced Canvas -->
+            <ScrollView Grid.Column="0" Orientation="Both">
+                <Grid x:Name="MainCanvas" BackgroundColor="#1e1e1e" 
+                      WidthRequest="1200" HeightRequest="800">
+                    
+                    <!-- Background schema image -->
+                    <Image x:Name="SchemaImage"
+                           Source="{Binding SchemaImageSource}"
+                           Aspect="AspectFit"
+                           VerticalOptions="FillAndExpand"
+                           HorizontalOptions="FillAndExpand"
+                           InputTransparent="True" />
+
+                    <!-- Enhanced Overlay Canvas -->
+                    <AbsoluteLayout x:Name="OverlayCanvas" 
+                                    BackgroundColor="Transparent">
+                        <AbsoluteLayout.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnCanvasTapped" />
+                        </AbsoluteLayout.GestureRecognizers>
+                    </AbsoluteLayout>
+                </Grid>
+            </ScrollView>
+
+            <!-- RIGHT: Enhanced Component Panel -->
+            <Border Grid.Column="1" 
+                    BackgroundColor="#2A2A2A"
+                    Stroke="Gray" StrokeThickness="1"
+                    IsVisible="{Binding IsEditMode}">
+                
+                <ScrollView>
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="140" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Components Section -->
+                        <Label Grid.Row="0" Text="🔧 Add Components" 
+                               TextColor="White" FontSize="16" FontAttributes="Bold" 
+                               Margin="0,0,0,10" />
+
+                        <CollectionView Grid.Row="1" 
+                                        ItemsSource="{Binding AvailableComponentTypes}"
+                                        SelectionMode="Single">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="5">
+                                        <Button Text="{Binding Name}"
+                                                Command="{Binding Source={RelativeSource AncestorType={x:Type ContentPage}}, Path=BindingContext.AddComponentCommand}"
+                                                CommandParameter="{Binding}"
+                                                BackgroundColor="#007acc" 
+                                                TextColor="White"
+                                                FontSize="12" />
+                                    </Grid>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <!-- Available Variables Section -->
+                        <Label Grid.Row="2" Text="📊 Available Variables" 
+                               TextColor="White" FontSize="16" FontAttributes="Bold" 
+                               Margin="0,20,0,10" />
+
+                        <CollectionView Grid.Row="3" 
+                                        ItemsSource="{Binding AvailableVariables}"
+                                        SelectionMode="Single"
+                                        SelectionChanged="OnVariableSelected"
+                                        x:Name="VariableList">
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BackgroundColor="#444"
+                                            StrokeThickness="1"
+                                            Stroke="Yellow"
+                                            Padding="8"
+                                            Margin="3">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding Name}"
+                                                   TextColor="White"
+                                                   FontSize="11"
+                                                   FontAttributes="Bold"
+                                                   MaxLines="2" />
+                                            <Label Text="{Binding CurrentValue, StringFormat='{0:F1}'}"
+                                                   TextColor="Yellow"
+                                                   FontSize="13"
+                                                   FontAttributes="Bold" />
+                                            <Label Text="{Binding Unit}"
+                                                   TextColor="Gray"
+                                                   FontSize="9" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+
+                        <!-- Status Info -->
+                        <Border Grid.Row="4"
+                                BackgroundColor="#333"
+                                Stroke="Gray"
+                                StrokeThickness="1"
+                                Padding="8"
+                                Margin="0,10,0,5">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="📈 Dashboard Status"
+                                       TextColor="White"
+                                       FontSize="12"
+                                       FontAttributes="Bold" />
+                                <Label Text="{Binding DisplayVariables.Count, StringFormat='Variables: {0}'}"
+                                       TextColor="LightGray"
+                                       FontSize="10" />
+                                <Label Text="{Binding DisplayGraphs.Count, StringFormat='Graphs: {0}'}"
+                                       TextColor="LightGray"
+                                       FontSize="10" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Enhanced Instructions -->
+                        <Border Grid.Row="5" 
+                                BackgroundColor="#333"
+                                Stroke="Gray"
+                                StrokeThickness="1"
+                                Padding="8"
+                                Margin="0,5,0,0">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="ℹ️ Instructions:"
+                                       TextColor="White"
+                                       FontSize="12"
+                                       FontAttributes="Bold" />
+                                <Label Text="• Click component → tap canvas"
+                                       TextColor="LightGray"
+                                       FontSize="9" />
+                                <Label Text="• Select variable → tap canvas"
+                                       TextColor="LightGray"
+                                       FontSize="9" />
+                                <Label Text="• Double-tap element to remove"
+                                       TextColor="LightGray"
+                                       FontSize="9" />
+                                <Label Text="• Drag elements to move"
+                                       TextColor="LightGray"
+                                       FontSize="9" />
+                                <Label Text="• Save layout when done"
+                                       TextColor="LightGray"
+                                       FontSize="9" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+                </ScrollView>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

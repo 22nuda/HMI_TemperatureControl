@@ -1,0 +1,35 @@
+﻿<Button Grid.Column="0" Text="← Back" 
+        x:Name="BackButton"
+        Command="{Binding BackCommand}"
+        BackgroundColor="#555" TextColor="White" 
+        Margin="0,0,10,0" />
+
+<Button Grid.Column="3" Text="📝 Edit Mode"
+        x:Name="EditModeButton"
+        Command="{Binding ToggleEditModeCommand}"
+        BackgroundColor="{Binding EditModeBackgroundColor}" 
+        TextColor="White" Margin="5,0" />
+
+<Button Grid.Column="4" Text="💾 Save Layout"
+        x:Name="SaveLayoutButton"
+        Command="{Binding SaveLayoutCommand}"
+        BackgroundColor="#228B22" TextColor="White" 
+        Margin="5,0" />
+
+<Button Grid.Column="5" Text="⚙ Settings"
+        x:Name="SettingsButton"
+        Command="{Binding SettingsCommand}"
+        BackgroundColor="#007acc" TextColor="White" />
+
+<CollectionView.ItemTemplate>
+    <DataTemplate>
+        <Grid Padding="5">
+            <Button Text="{Binding Name}"
+                    Command="{Binding Source={RelativeSource AncestorType={x:Type local:FinalHMIPage}}, Path=AddComponentCommand}"
+                    CommandParameter="{Binding}"
+                    BackgroundColor="#007acc" 
+                    TextColor="White"
+                    FontSize="12" />
+        </Grid>
+    </DataTemplate>
+</CollectionView.ItemTemplate>
