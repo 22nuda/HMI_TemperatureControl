@@ -15,6 +15,7 @@ namespace HMI_TemperatureControl
         private bool _disposed = false;
         private bool _wasConnected = false;
 
+
         // Reconnection settings
         private string? _lastIpAddress;
         private int _lastPort = 502;
