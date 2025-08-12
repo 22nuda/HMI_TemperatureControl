@@ -223,32 +223,20 @@ namespace HMI_TemperatureControl
             // Update all HMI variables that match this variableId
             MainThread.BeginInvokeOnMainThread(() =>
             {
-                System.Diagnostics.Debug.WriteLine($"[HMI] DataCache update received: {variableId} = {value:F2} at {timestamp:HH:mm:ss}");
+                System.Diagnostics.Debug.WriteLine($"[HMI] DataCache update: {variableId} = {value:F2}");
 
                 // Update available variables
                 var availableVar = AvailableVariables.FirstOrDefault(v => v.VariableID == variableId);
                 if (availableVar != null)
                 {
-                    var oldValue = availableVar.CurrentValue;
                     availableVar.CurrentValue = value;
-                    System.Diagnostics.Debug.WriteLine($"[HMI] Updated available variable {availableVar.Name}: {oldValue:F2} -> {value:F2}");
-                }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine($"[HMI] No available variable found for ID: {variableId}");
                 }
 
                 // Update placed variables
                 var placedVar = PlacedVariables.FirstOrDefault(pv => pv.Variable.VariableID == variableId);
                 if (placedVar != null)
                 {
-                    var oldValue = placedVar.Variable.CurrentValue;
                     placedVar.Variable.CurrentValue = value;
-                    System.Diagnostics.Debug.WriteLine($"[HMI] Updated placed variable {placedVar.Variable.Name}: {oldValue:F2} -> {value:F2}");
-                }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine($"[HMI] No placed variable found for ID: {variableId}");
                 }
             });
         }

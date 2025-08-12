@@ -9,7 +9,7 @@ namespace HMI_TemperatureControl
     [QueryProperty(nameof(ProfileName), "profile")]
     public partial class MainPage : ContentPage
     {
-        public ObservableCollection<TemperatureViewModel> PLCViewModels { get; set; } = new();
+        public ObservableCollection<ObservableVariableViewModel> Variables { get; set; } = new();
         private string profileName = string.Empty;
 
         public MainPage()
@@ -33,7 +33,8 @@ namespace HMI_TemperatureControl
 
         private void LoadProfile(string name)
         {
-            PLCViewModels.Clear();
+            Variables.Clear();
+
             var profile = ProfileManager.GetProfile(name);
             if (profile == null)
             {
@@ -45,40 +46,45 @@ namespace HMI_TemperatureControl
                 return;
             }
 
-            // 🔧 Spracovanie každej veličiny: registre + ID
             foreach (var plc in profile.PLCs)
             {
                 foreach (var variable in plc.Variables)
                 {
-                    // Registre
                     variable.Registers = variable.RegisterList
                         .Split(',', StringSplitOptions.RemoveEmptyEntries)
                         .Select(s => ushort.TryParse(s.Trim(), out var val) ? val : (ushort)0)
                         .ToList();
 
-                    // Ak ID nie je vyplnené, vygeneruj ho
                     if (string.IsNullOrWhiteSpace(variable.ID))
                     {
-                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                        variable.ID = variable.Name.Replace(" ", "_") + "_" + Guid.NewGuid().ToString("N")[..6];
                     }
+
+                    var vm = new ObservableVariableViewModel(variable);
+                    Variables.Add(vm);
                 }
             }
+        }
 
-            // Vytvorenie ViewModelov
-            for (int i = 0; i < profile.PLCs.Count; i++)
-            {
-                var plcConfig = profile.PLCs[i];
-                var vm = new TemperatureViewModel(plcConfig, i);
-                PLCViewModels.Add(vm);
-            }
+        protected override void OnAppearing()
+        {
+            base.OnAppearing();
+            DataCacheService.ValueChanged += OnDataCacheValueChanged;
         }
 
         protected override void OnDisappearing()
         {
             base.OnDisappearing();
-            foreach (var vm in PLCViewModels)
+            DataCacheService.ValueChanged -= OnDataCacheValueChanged;
+        }
+
+        private void OnDataCacheValueChanged(string variableId, float value, DateTime timestamp)
+        {
+            var vm = Variables.FirstOrDefault(v => v.Variable.ID == variableId);
+            if (vm != null)
             {
-                vm.Dispose();
+                vm.Value = value;
+                vm.Timestamp = timestamp;
             }
         }
 
@@ -98,20 +104,36 @@ namespace HMI_TemperatureControl
                 await DisplayAlert("Chyba", "Nie je načítaný žiadny profil.", "OK");
             }
         }
+    }
 
-        private void OnRemoveVariableClicked(object sender, EventArgs e)
+    public class ObservableVariableViewModel : BindableObject
+    {
+        public PLCVariable Variable { get; }
+        private float _value;
+        private DateTime _timestamp;
+
+        public ObservableVariableViewModel(PLCVariable variable)
         {
-            if (sender is Button btn && btn.BindingContext is PLCVariable variable)
+            Variable = variable;
+        }
+
+        public float Value
+        {
+            get => _value;
+            set
             {
-                foreach (var plc in ProfileManager.Profiles.SelectMany(p => p.PLCs))
-                {
-                    if (plc.Variables.Contains(variable))
-                    {
-                        plc.Variables.Remove(variable);
-                        break;
-                    }
-                }
-                ProfileManager.SaveProfiles();
+                _value = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public DateTime Timestamp
+        {
+            get => _timestamp;
+            set
+            {
+                _timestamp = value;
+                OnPropertyChanged();
             }
         }
     }

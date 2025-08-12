@@ -1,125 +1,76 @@
-using System;
+Ôªøusing System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace HMI_TemperatureControl
 {
-    // Background service ktor˝ periodicky aktualizuje cache
-    public class BackgroundDataService : BackgroundService
+    public class BackgroundDataService : IDisposable
     {
-        private readonly ILogger<BackgroundDataService>? _logger;
-        private PeriodicTimer? _timer;
-        private readonly TimeSpan _updateInterval = TimeSpan.FromSeconds(1);
+        private readonly CancellationTokenSource _cts = new();
+        private readonly ModbusClient _modbusClient = new();
+        private readonly List<PLCConfig> _plcConfigs;
+        private Task? _backgroundTask;
 
-        public BackgroundDataService(ILogger<BackgroundDataService>? logger = null)
+        public BackgroundDataService(List<PLCConfig> plcConfigs)
         {
-            _logger = logger;
+            _plcConfigs = plcConfigs;
         }
 
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        public void Start()
         {
-            _timer = new PeriodicTimer(_updateInterval);
-
-            try
+            _backgroundTask = Task.Run(async () =>
             {
-                while (!stoppingToken.IsCancellationRequested && 
-                       await _timer.WaitForNextTickAsync(stoppingToken))
+                while (!_cts.Token.IsCancellationRequested)
                 {
-                    await UpdateCacheFromActiveProfile(stoppingToken);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                // Service je zastavovan˝, to je v poriadku
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogError(ex, "Chyba v BackgroundDataService");
-            }
-        }
-
-        private async Task UpdateCacheFromActiveProfile(CancellationToken cancellationToken)
-        {
-            try
-            {
-                // ZÌskame aktÌvny profil
-                string? profileName = Microsoft.Maui.Storage.Preferences.Default.Get("LastProfileName", string.Empty);
-                if (string.IsNullOrEmpty(profileName))
-                    return;
-
-                var profile = ProfileManager.GetProfile(profileName);
-                if (profile == null || profile.PLCs == null)
-                    return;
-
-                // Pre kaûd˝ PLC v profile
-                foreach (var plcConfig in profile.PLCs)
-                {
-                    if (cancellationToken.IsCancellationRequested)
-                        break;
-
-                    await UpdatePLCData(plcConfig, cancellationToken);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogWarning(ex, "Chyba pri aktualiz·cii cache z profilu");
-            }
-        }
-
-        private async Task UpdatePLCData(PLCConfig plcConfig, CancellationToken cancellationToken)
-        {
-            ModbusClient? modbusClient = null;
-            
-            try
-            {
-                modbusClient = new ModbusClient();
-                
-                // Pripojenie s timeoutom
-                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(5));
-                
-                await modbusClient.ConnectAsync(plcConfig.IP, plcConfig.Port, plcConfig.ID);
-                
-                _logger?.LogDebug("PLC {PlcName} connection state: {State}", plcConfig.Name, true);
-                
-                // »Ìtanie premenn˝ch
-                foreach (var variable in plcConfig.Variables)
-                {
-                    if (timeoutCts.Token.IsCancellationRequested)
-                        break;
-
-                    try
+                    foreach (var plc in _plcConfigs)
                     {
-                        if (variable.Registers.Count >= 2)
+                        if (!_modbusClient.IsConnected)
                         {
-                            float value = await modbusClient.ReadTemperatureFloatAsync(variable.Registers[0]);
-                            DataCacheService.UpdateValue(variable.ID, value);
+                            try
+                            {
+                                await _modbusClient.ConnectAsync(plc.IP, plc.Port, plc.ID);
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"[Modbus Connect Error]: {ex.Message}");
+                                continue;
+                            }
+                        }
+
+                        foreach (var variable in plc.Variables)
+                        {
+                            if (variable.Registers.Count >= 2)
+                            {
+                                try
+                                {
+                                    float val = await _modbusClient.ReadTemperatureFloatAsync(variable.Registers[0]);
+                                    DataCacheService.UpdateValue(variable.ID, val);
+                                }
+                                catch (Exception ex)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"[Modbus Read Error]: {ex.Message}");
+                                }
+                            }
                         }
                     }
-                    catch (Exception ex)
-                    {
-                        _logger?.LogDebug(ex, "Chyba pri ËÌtanÌ premennej {VariableId}", variable.ID);
-                    }
+
+                    await Task.Delay(1000, _cts.Token); // Naƒç√≠tavanie ka≈æd√∫ sekundu
                 }
-            }
-            catch (Exception ex)
-            {
-                // Update connection state to disconnected
-                _logger?.LogDebug("PLC {PlcName} connection state: {State}", plcConfig.Name, false);
-                _logger?.LogDebug(ex, "Chyba pripojenia k PLC {PlcName}", plcConfig.Name);
-            }
-            finally
-            {
-                modbusClient?.Dispose();
-            }
+            }, _cts.Token);
         }
 
-        public override void Dispose()
+        public void Dispose()
         {
-            _timer?.Dispose();
-            base.Dispose();
+            _cts.Cancel();
+            try
+            {
+                _backgroundTask?.Wait();
+            }
+            catch (AggregateException) { }
+
+            _modbusClient.Dispose();
+            _cts.Dispose();
         }
     }
 }

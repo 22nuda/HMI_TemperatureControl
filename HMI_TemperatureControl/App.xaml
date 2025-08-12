@@ -1,8 +1,7 @@
-﻿<Application x:Class="HMI_TemperatureControl.App"
-             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+﻿<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:HMI_TemperatureControl"
-             xmlns:converters="clr-namespace:HMI_TemperatureControl.Converters">
+             x:Class="HMI_TemperatureControl.App">
 
     <Application.Resources>
         <ResourceDictionary>
@@ -15,7 +14,6 @@
 
             <!-- Potom konvertor mimo toho -->
             <local:VariableInGraphConverter x:Key="VariableInGraphConverter" />
-            <converters:BoolToColorConverter x:Key="BoolToColorConverter" />
 
         </ResourceDictionary>
     </Application.Resources>

@@ -3,7 +3,6 @@
        xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
        xmlns:local="clr-namespace:HMI_TemperatureControl"
-       xmlns:views="clr-namespace:HMI_TemperatureControl.Views"
        Title="HMI_TemperatureControl">
 
     <!-- Profile management page -->
@@ -20,9 +19,9 @@
     <ShellContent Title="HMI"
                  ContentTemplate="{DataTemplate local:HMIPage}"
                  Route="HMIPage" />
-    
-    <!-- Final HMI Dashboard page -->
-    <ShellContent Title="Dashboard"
-                 ContentTemplate="{DataTemplate views:FinalHMIPage}"
-                 Route="FinalHMIPage" />
+
+    <ShellContent
+    Title="Data Export"
+    ContentTemplate="{DataTemplate local:DataExportPage}" />
+
 </Shell>
